@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>只能留一个 · 华语经典 1980–2026</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --surface: #151a24;
+      --surface-hover: #1d2433;
+      --border: #263044;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-glow: rgba(245, 158, 11, 0.25);
+      --green: #10b981;
+      --rose: #f43f5e;
+      --blue: #3b82f6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft JhengHei", "Segoe UI", sans-serif;
+      min-height: 100vh;
+      padding-bottom: 92px;
+    }
+    button { cursor: pointer; border: none; background: none; color: inherit; font: inherit; transition: all 0.18s ease; }
+
+    .topbar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 14, 20, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px; margin: 0 auto; padding: 12px 16px;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.15rem; }
+    .brand-badge {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #000; font-size: 0.72rem; font-weight: 900; padding: 3px 8px; border-radius: 6px;
+    }
+    .cat-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .cat-btn {
+      padding: 8px 14px; border-radius: 10px; background: var(--surface);
+      border: 1px solid var(--border); font-size: 0.9rem; font-weight: 600; color: var(--muted);
+    }
+    .cat-btn:hover { color: var(--text); background: var(--surface-hover); }
+    .cat-btn.active { color: #000; background: var(--accent); border-color: var(--accent); box-shadow: 0 0 18px var(--accent-glow); }
+
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .pill-btn {
+      padding: 7px 12px; border-radius: 9px; background: var(--surface); border: 1px solid var(--border);
+      font-size: 0.84rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: inherit;
+    }
+    .pill-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .pill-btn.primary { background: linear-gradient(135deg, #f43f5e, #e11d48); border-color: transparent; color: #fff; }
+    .pill-btn.primary:hover { filter: brightness(1.1); color: #fff; }
+
+    .container { max-width: 1280px; margin: 0 auto; padding: 18px 16px; }
+
+    .status-banner {
+      margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; font-size: 0.84rem;
+      background: rgba(59, 130, 246, 0.12); border: 1px solid rgba(59, 130, 246, 0.35); color: #bfdbfe;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .status-banner.live { background: rgba(16, 185, 129, 0.1); border-color: rgba(16, 185, 129, 0.35); color: #a7f3d0; }
+
+    .filter-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 12px 16px; margin-bottom: 18px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .filter-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .filter-label { font-size: 0.8rem; color: var(--muted); min-width: 72px; font-weight: 600; }
+    .tag-btn {
+      padding: 5px 11px; border-radius: 999px; font-size: 0.8rem;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border); color: var(--muted);
+    }
+    .tag-btn:hover { color: var(--text); border-color: #475569; }
+    .tag-btn.active { background: rgba(245, 158, 11, 0.18); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+
+    .stage-header {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 14px; margin-bottom: 14px;
+    }
+    .year-display { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
+    .year-big {
+      font-size: 3rem; font-weight: 900; line-height: 1; letter-spacing: -0.04em;
+      background: linear-gradient(135deg, #fff 30%, var(--accent));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .stage-sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .stage-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .progress-wrap {
+      width: 100%; height: 6px; background: var(--surface); border-radius: 999px;
+      overflow: hidden; margin-bottom: 18px; border: 1px solid var(--border);
+    }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--green)); width: 0%; transition: width 0.3s ease; }
+
+    .grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; }
+    @media (max-width: 1080px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+
+    .card {
+      position: relative; background: var(--surface); border: 2px solid var(--border);
+      border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; cursor: pointer;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .card:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: 0 10px 26px rgba(0,0,0,0.45); }
+    .card.picked { border-color: var(--green); box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.3), 0 12px 30px rgba(16, 185, 129, 0.2); }
+    .card.dimmed { opacity: 0.65; }
+    .card.dimmed:hover { opacity: 0.95; }
+
+    .poster-box { position: relative; width: 100%; aspect-ratio: 3 / 4; background: #101520; overflow: hidden; }
+    .poster-box.square { aspect-ratio: 1 / 1; }
+    .poster-box img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .poster-fallback {
+      width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; padding: 14px;
+      position: relative; background: linear-gradient(145deg, #1e293b, #0f172a);
+    }
+    .poster-fallback::before {
+      content: attr(data-year); position: absolute; top: 10px; right: 12px;
+      font-size: 1.5rem; font-weight: 900; opacity: 0.12;
+    }
+    .poster-fallback-title { font-size: 1.02rem; font-weight: 800; line-height: 1.3; }
+
+    .region-badge {
+      position: absolute; top: 8px; left: 8px; background: rgba(11, 14, 20, 0.85);
+      border: 1px solid rgba(255,255,255,0.14); padding: 2px 7px; border-radius: 6px; font-size: 0.72rem; font-weight: 700;
+    }
+    .saved-badge {
+      position: absolute; top: 8px; right: 8px; background: var(--green); color: #000;
+      padding: 3px 8px; border-radius: 6px; font-size: 0.72rem; font-weight: 900;
+    }
+    .media-btn {
+      position: absolute; right: 10px; bottom: 10px; height: 36px; padding: 0 11px; border-radius: 999px;
+      background: rgba(11, 14, 20, 0.88); border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 0.82rem; font-weight: 700; z-index: 3;
+    }
+    .media-btn:hover { background: var(--accent); color: #000; border-color: var(--accent); transform: scale(1.06); }
+    .media-btn.playing { background: var(--green); color: #000; border-color: var(--green); }
+
+    .card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+    .card-title {
+      font-size: 0.94rem; font-weight: 700; line-height: 1.3;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .card-meta { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .vote-bar-wrap { margin-top: auto; padding-top: 8px; }
+    .vote-bar-track { height: 6px; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; }
+    .vote-bar-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.5s ease; }
+    .card.picked .vote-bar-fill { background: var(--green); }
+    .vote-stats { display: flex; justify-content: space-between; font-size: 0.74rem; margin-top: 4px; color: var(--muted); font-weight: 600; }
+    .card.picked .vote-stats { color: var(--green); }
+
+    .empty-state {
+      background: var(--surface); border: 1px dashed var(--border); border-radius: 16px;
+      padding: 40px 20px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px;
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78); backdrop-filter: blur(6px);
+      z-index: 80; display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 18px;
+      max-width: 820px; width: 100%; max-height: 88vh; overflow-y: auto; padding: 22px;
+    }
+    .modal-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border);
+    }
+    .close-btn { width: 32px; height: 32px; border-radius: 8px; background: rgba(255,255,255,0.06); font-size: 1.1rem; }
+    .close-btn:hover { background: var(--rose); color: #fff; }
+
+    .year-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(74px, 1fr)); gap: 8px; }
+    .year-chip {
+      padding: 9px 6px; border-radius: 10px; background: rgba(255,255,255,0.04); border: 1px solid var(--border);
+      font-weight: 700; font-size: 0.88rem; text-align: center; position: relative;
+    }
+    .year-chip:hover { border-color: var(--accent); }
+    .year-chip.current { border-color: var(--accent); background: var(--accent-glow); color: var(--accent); }
+    .year-chip.done { border-color: var(--green); color: var(--green); background: rgba(16,185,129,0.12); }
+    .year-chip.has-data::after { content: "•"; position: absolute; top: 2px; right: 6px; color: var(--accent); }
+
+    .arena { display: grid; grid-template-columns: 1fr auto 1fr; gap: 16px; align-items: center; margin-top: 12px; }
+    @media (max-width: 680px) { .arena { grid-template-columns: 1fr; } .vs-badge { margin: 0 auto; } }
+    .vs-badge {
+      width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(135deg, #f43f5e, #f59e0b);
+      display: flex; align-items: center; justify-content: center; font-weight: 900; color: #000;
+    }
+    .duel-card { background: var(--bg); border: 2px solid var(--border); border-radius: 16px; padding: 14px; cursor: pointer; text-align: center; }
+    .duel-card:hover { border-color: var(--accent); transform: scale(1.02); }
+    .duel-cover { width: 100%; max-width: 210px; aspect-ratio: 3/4; margin: 0 auto 12px; border-radius: 10px; overflow: hidden; background: #1a2232; }
+    .duel-cover.square { aspect-ratio: 1/1; }
+    .duel-cover img { width: 100%; height: 100%; object-fit: cover; }
+
+    .rank-list { display: flex; flex-direction: column; gap: 8px; }
+    .rank-row {
+      display: flex; align-items: center; gap: 12px; padding: 10px 12px;
+      background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+    }
+    .rank-num { width: 28px; font-weight: 900; color: var(--muted); text-align: center; }
+    .rank-row:nth-child(1) .rank-num { color: #fbbf24; }
+    .rank-row:nth-child(2) .rank-num { color: #cbd5e1; }
+    .rank-row:nth-child(3) .rank-num { color: #d97706; }
+
+    .trailer-frame { width: 100%; aspect-ratio: 16/9; border: none; border-radius: 12px; background: #000; }
+
+    .audio-bar {
+      position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%);
+      width: calc(100% - 28px); max-width: 680px; background: rgba(21, 26, 36, 0.96);
+      backdrop-filter: blur(14px); border: 1px solid var(--accent); border-radius: 14px;
+      padding: 10px 16px; display: none; align-items: center; justify-content: space-between; gap: 12px; z-index: 60;
+    }
+    .audio-bar.visible { display: flex; }
+
+    .toast {
+      position: fixed; top: 76px; left: 50%; transform: translateX(-50%); background: #1e293b;
+      border: 1px solid var(--accent); color: #fff; padding: 9px 16px; border-radius: 10px;
+      font-size: 0.86rem; font-weight: 600; z-index: 100; display: none;
+    }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand">
+      <span id="brandTitle">只能留一个</span>
+      <span class="brand-badge">1980–2026</span>
+    </div>
+    <nav class="cat-tabs" id="catTabs"></nav>
+    <div class="top-actions">
+      <button class="pill-btn" id="langToggleBtn" onclick="toggleLang()">繁體</button>
+      <button class="pill-btn" onclick="openRankings()">🏆 <span data-i18n="rankings">全球排行榜</span></button>
+      <button class="pill-btn primary" onclick="openDeathmatch()">⚔️ <span data-i18n="deathmatch">终极淘汰赛</span></button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="statusBanner" class="status-banner"></div>
+
+  <section class="filter-panel">
+    <div class="filter-row">
+      <span class="filter-label" data-i18n="regionLabel">地区赛道</span>
+      <div id="regionFilters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+    <div class="filter-row">
+      <span class="filter-label" data-i18n="genreLabel">流派/类型</span>
+      <div id="genreFilters" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+    </div>
+  </section>
+
+  <section class="stage-header">
+    <div class="year-display">
+      <div class="year-big" id="currentYearText">1993</div>
+      <div>
+        <div id="stagePrompt" style="font-weight:700;font-size:1.05rem;"></div>
+        <div class="stage-sub" id="stageSub"></div>
+      </div>
+    </div>
+    <div class="stage-controls">
+      <button class="pill-btn" onclick="openYearJump()">📅 <span data-i18n="skipToYear">跳转年份</span></button>
+      <button class="pill-btn" onclick="prevYear()">⬅️ <span data-i18n="prevYear">上一年</span></button>
+      <button class="pill-btn" onclick="nextYear()"><span data-i18n="nextYear">下一年</span> ➡️</button>
+    </div>
+  </section>
+
+  <div class="progress-wrap"><div class="progress-fill" id="progressFill"></div></div>
+  <section id="cardsContainer"></section>
+</main>
+
+<div class="audio-bar" id="audioBar">
+  <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+    <span style="font-size:1.3rem;">🎵</span>
+    <div style="min-width:0;">
+      <div id="audioTitle" style="font-weight:700;font-size:0.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</div>
+      <div id="audioArtist" style="font-size:0.75rem;color:var(--muted);">30s 试听预览</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:8px;">
+    <button class="pill-btn" id="audioPauseBtn" onclick="toggleAudioPause()">⏸</button>
+    <button class="pill-btn" onclick="stopAudio()">✕</button>
+  </div>
+</div>
+
+<!-- 年份跳转 -->
+<div class="modal-backdrop" id="yearModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 data-i18n="selectYearTitle">选择年份 (1980–2026)</h3>
+      <button class="close-btn" onclick="closeModal('yearModal')">✕</button>
+    </div>
+    <p style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;" data-i18n="yearHint"></p>
+    <div class="year-grid" id="yearGrid"></div>
+  </div>
+</div>
+
+<!-- 预告片弹窗 -->
+<div class="modal-backdrop" id="trailerModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="trailerTitle">🎬 预告片</h3>
+      <button class="close-btn" onclick="closeTrailer()">✕</button>
+    </div>
+    <div id="trailerBody"></div>
+  </div>
+</div>
+
+<!-- 终极淘汰赛 -->
+<div class="modal-backdrop" id="deathmatchModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>⚔️ <span data-i18n="deathmatch">终极淘汰赛</span></h3>
+      <button class="close-btn" onclick="closeModal('deathmatchModal')">✕</button>
+    </div>
+    <div id="deathmatchBody"></div>
+  </div>
+</div>
+
+<!-- 排行榜 -->
+<div class="modal-backdrop" id="rankingsModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>🏆 <span data-i18n="rankings">全球排行榜</span></h3>
+      <button class="close-btn" onclick="closeModal('rankingsModal')">✕</button>
+    </div>
+    <div id="rankingsModeBanner" style="font-size:0.82rem;color:var(--muted);margin-bottom:12px;"></div>
+    <div class="rank-list" id="rankingsList"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
