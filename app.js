@@ -1,4 +1,4 @@
-const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co/rest/v1/".trim();
+const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
 const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
 
 const START_YEAR = 1980;
