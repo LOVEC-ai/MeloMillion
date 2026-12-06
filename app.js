@@ -1,5 +1,5 @@
-const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co/rest/v1/";
-const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg";
+const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co/rest/v1/".trim();
+const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
 
 const START_YEAR = 1980;
 const END_YEAR = 2026;
@@ -21,7 +21,8 @@ const I18N = {
     dmChampion: "🏆 你的终极唯一保留", dmRestart: "再战一轮", dmDownload: "📥 导出分享海报 (PNG)",
     liveBanner: "🟢 已连接 Supabase 全球真实投票数据库",
     needSbBanner: "🟡 尚未填入 Supabase 密钥：请编辑 app.js 第 4–5 行以开启全球真实投票",
-    dataStarterNote: "（当前为第 3 步连接测试版，第 4 步将装入 1980–2026 全量数据）"
+    dataStarterNote: "（第 3 步测试版）",
+    resetLocal: "🔄 清空我本地记录"
   },
   tc: {
     brand: "只能留一個", music: "中文歌", movie: "華語電影", tv: "華語影視", animation: "華語動畫",
@@ -39,7 +40,8 @@ const I18N = {
     dmChampion: "🏆 你的終極唯一保留", dmRestart: "再戰一輪", dmDownload: "📥 導出分享海報 (PNG)",
     liveBanner: "🟢 已連接 Supabase 全球真實投票數據庫",
     needSbBanner: "🟡 尚未填入 Supabase 密鑰：請編輯 app.js 第 4–5 行以開啟全球真實投票",
-    dataStarterNote: "（目前為第 3 步連接測試版，第 4 步將裝入 1980–2026 全量數據）"
+    dataStarterNote: "（第 3 步測試版）",
+    resetLocal: "🔄 清空我本地記錄"
   }
 };
 
@@ -152,14 +154,14 @@ const state = {
 
 function t(k) { return I18N[state.lang][k] || k; }
 function getTitle(item) { return state.lang === "tc" ? (item.tc || item.sc) : (item.sc || item.tc); }
-function showToast(msg) {
+function showToast(msg, duration = 4000) {
   const el = document.getElementById("toast");
   el.textContent = msg; el.classList.add("show");
-  clearTimeout(window.__tt); window.__tt = setTimeout(() => el.classList.remove("show"), 2600);
+  clearTimeout(window.__tt); window.__tt = setTimeout(() => el.classList.remove("show"), duration);
 }
 
 function initSupabase() {
-  const valid = SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.includes("在这里填入");
+  const valid = SUPABASE_URL.startsWith("https://") && !SUPABASE_ANON_KEY.includes("在这里填入") && SUPABASE_ANON_KEY.length > 15;
   if (valid && window.supabase) {
     state.sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
   }
@@ -169,52 +171,51 @@ async function loadAllCatalogs() {
   for (const cat of ["music", "movie", "tv", "animation"]) {
     try {
       const res = await fetch(`./data/${cat}.json`);
-      if (res.ok) {
-        state.catalogs[cat] = await res.json();
-        state.isFullData = true;
-      } else {
-        state.catalogs[cat] = STARTER_FALLBACK[cat];
-      }
-    } catch {
-      state.catalogs[cat] = STARTER_FALLBACK[cat];
-    }
+      if (res.ok) { state.catalogs[cat] = await res.json(); state.isFullData = true; }
+      else { state.catalogs[cat] = STARTER_FALLBACK[cat]; }
+    } catch { state.catalogs[cat] = STARTER_FALLBACK[cat]; }
   }
 }
 
 async function fetchYearVotes(cat, year) {
   if (!state.sbClient) return;
-  try {
-    const { data, error } = await state.sbClient
-      .from("work_votes").select("item_id, save_count, dm_wins")
-      .eq("category", cat).eq("year", year);
-    if (!error && data) {
-      data.forEach(d => { state.votesMap[`${cat}_${year}_${d.item_id}`] = d; });
-    }
-  } catch (e) { console.warn(e); }
+  const { data, error } = await state.sbClient
+    .from("work_votes").select("item_id, save_count, dm_wins")
+    .eq("category", cat).eq("year", year);
+  if (error) {
+    showToast("❌ 读取投票失败: " + error.message, 6000);
+    return;
+  }
+  if (data) {
+    data.forEach(d => { state.votesMap[`${cat}_${year}_${d.item_id}`] = d; });
+  }
 }
 
 async function sendVote(cat, year, item, oldItemId, isDm = false) {
-  const key = `${cat}_${year}_${item.id}`;
-  if (!state.votesMap[key]) state.votesMap[key] = { save_count: 0, dm_wins: 0 };
-  if (isDm) {
-    state.votesMap[key].dm_wins++;
-  } else {
-    if (oldItemId && oldItemId !== item.id) {
-      const oldKey = `${cat}_${year}_${oldItemId}`;
-      if (state.votesMap[oldKey]) state.votesMap[oldKey].save_count = Math.max(0, state.votesMap[oldKey].save_count - 1);
-    }
-    state.votesMap[key].save_count++;
+  if (!state.sbClient) {
+    showToast("尚未配置 Supabase 密钥，当前仅保存在本地");
+    return false;
   }
+  const { error } = await state.sbClient.rpc("record_saveone_vote", {
+    p_item_id: item.id, p_category: cat, p_year: year,
+    p_title: item.sc, p_region: item.region, p_genre: item.genre,
+    p_is_dm: isDm, p_old_item_id: oldItemId || null
+  });
+  if (error) {
+    showToast("❌ 投票写入数据库失败: " + error.message, 8000);
+    console.error("Supabase RPC error:", error);
+    return false;
+  }
+  await fetchYearVotes(cat, year);
+  showToast("✅ 已同步至全球数据库！");
+  return true;
+}
 
-  if (state.sbClient) {
-    try {
-      await state.sbClient.rpc("record_saveone_vote", {
-        p_item_id: item.id, p_category: cat, p_year: year,
-        p_title: item.sc, p_region: item.region, p_genre: item.genre,
-        p_is_dm: isDm, p_old_item_id: oldItemId || null
-      });
-    } catch (e) { console.warn(e); }
-  }
+function resetLocalPicks() {
+  state.picks = {};
+  localStorage.removeItem("so_picks");
+  showToast("已清空本地记忆，现在可以重新投票测试了！");
+  renderStage();
 }
 
 function renderBanner() {
@@ -222,7 +223,7 @@ function renderBanner() {
   const note = state.isFullData ? "" : ` ${t("dataStarterNote")}`;
   if (state.sbClient) {
     el.className = "status-banner live";
-    el.innerHTML = `<span>${t("liveBanner")}${note}</span>`;
+    el.innerHTML = `<span>${t("liveBanner")}${note}</span><button class="pill-btn" onclick="resetLocalPicks()">${t("resetLocal")}</button>`;
   } else {
     el.className = "status-banner";
     el.innerHTML = `<span>${t("needSbBanner")}${note}</span>`;
@@ -319,11 +320,16 @@ async function pickItemById(id) {
   if (!item) return;
   if (!state.picks[state.cat]) state.picks[state.cat] = {};
   const oldPick = state.picks[state.cat][state.year];
-  if (oldPick?.id === item.id) return;
+  if (oldPick?.id === item.id) {
+    showToast("你已经投过这个作品啦，换另一个或点上方「清空本地记录」可重测");
+    return;
+  }
 
-  state.picks[state.cat][state.year] = { ...item, year: state.year };
-  localStorage.setItem("so_picks", JSON.stringify(state.picks));
-  await sendVote(state.cat, state.year, item, oldPick?.id || null, false);
+  const ok = await sendVote(state.cat, state.year, item, oldPick?.id || null, false);
+  if (ok || !state.sbClient) {
+    state.picks[state.cat][state.year] = { ...item, year: state.year };
+    localStorage.setItem("so_picks", JSON.stringify(state.picks));
+  }
   renderStage(true);
 }
 
@@ -393,10 +399,7 @@ function openTrailerById(ev, id) {
   `;
   document.getElementById("trailerModal").classList.add("open");
 }
-function closeTrailer() {
-  document.getElementById("trailerBody").innerHTML = "";
-  closeModal("trailerModal");
-}
+function closeTrailer() { document.getElementById("trailerBody").innerHTML = ""; closeModal("trailerModal"); }
 
 function switchCat(cat) {
   state.cat = cat; state.genre = "all";
@@ -497,12 +500,15 @@ async function openRankings() {
   document.getElementById("rankingsModeBanner").textContent = state.sbClient ? t("liveBanner") : t("needSbBanner");
   let list = [];
   if (state.sbClient) {
-    try {
-      let q = state.sbClient.from("work_votes").select("*").eq("category", state.cat).order("save_count", { ascending: false }).limit(20);
-      if (state.region !== "all") q = q.eq("region", state.region);
-      const { data } = await q;
-      if (data) list = data;
-    } catch {}
+    let q = state.sbClient.from("work_votes").select("*").eq("category", state.cat).order("save_count", { ascending: false }).limit(20);
+    if (state.region !== "all") q = q.eq("region", state.region);
+    const { data, error } = await q;
+    if (error) {
+      document.getElementById("rankingsList").innerHTML = `<div class="empty-state"><p style="color:#fda4af;">❌ 查询失败: ${error.message}</p></div>`;
+      document.getElementById("rankingsModal").classList.add("open");
+      return;
+    }
+    if (data) list = data;
   }
   document.getElementById("rankingsList").innerHTML = list.length
     ? list.map((it, i) => `
