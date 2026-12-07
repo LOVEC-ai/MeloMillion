@@ -1,5 +1,5 @@
-const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
-const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
+const SUPABASE_URL = "在这里填入你的_PROJECT_URL".trim();
+const SUPABASE_ANON_KEY = "在这里填入你的_ANON_PUBLIC_KEY".trim();
 
 const CATS = [
   { id: "music", sc: "中文歌", tc: "中文歌", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
@@ -253,7 +253,7 @@ function fxLoop() {
 
 function buildCard(it, i, ctx, year, totalVotes, showVotes) {
   const el = document.createElement("div"); el.className = "card";
-  const catMeta = CATS.find(c => c.id === curCat);
+  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   const h = hash(it.sc) % 360;
   const emoji = catMeta.emojis[(i * 3 + hash(it.sc)) % catMeta.emojis.length];
   const bg = design === "b" ? ` style="background:linear-gradient(135deg,hsl(${h},45%,20%),hsl(${(h+50)%360},45%,12%))"` : "";
@@ -308,7 +308,7 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
 }
 
 function renderNav() {
-  const catMeta = CATS.find(c => c.id === curCat);
+  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   document.body.dataset.design = design;
   $("brandMark").textContent = L(catMeta.mark);
   $("brandtxt").innerHTML = brandHTML();
@@ -340,7 +340,7 @@ function renderNav() {
 }
 
 function renderMast() {
-  const T = THEMES[design], catMeta = CATS.find(c => c.id === curCat);
+  const T = THEMES[design], catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
   $("mast").innerHTML = `<div class="mname">${brandHTML()}</div><div class="mtag">${L(T.tag)} · ${catName}</div><div class="mbadge">${L(T.label)} · ${eraMeta[2]}–${eraMeta[3]} · ${L(fCount + "选1")}</div>`;
@@ -461,4 +461,266 @@ function advanceRound() {
   pausedAfterVote = false;
   S.round++;
   persist();
-  stop
+  stopAudio(); juke = false; sel = null;
+  view = S.round >= ROUNDS.length ? "result" : "play";
+  render(false);
+}
+
+async function doSave() {
+  const r = ROUNDS[S.round];
+  const oldIdx = getPickedIndex(r);
+  if (pausedAfterVote && sel === oldIdx) {
+    advanceRound();
+    return;
+  }
+  if (saving) return;
+  const chosen = sel, item = r.items[chosen];
+  const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
+  saving = true; upd();
+  $("grid").children[chosen].classList.add("saved");
+  if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
+
+  await sendVote(curCat, r.y, item, oldItemId, false);
+  S.picks[r.y] = item.id;
+  persist();
+  saving = false;
+  pausedAfterVote = true;
+  toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
+  await renderPlay(true, true);
+}
+
+function pickList() {
+  return ROUNDS.map(r => {
+    const idx = getPickedIndex(r);
+    return idx != null ? { y: r.y, s: r.items[idx] } : null;
+  }).filter(Boolean);
+}
+
+function renderResult() {
+  const T = THEMES[design], list = pickList();
+  $("rTitle").textContent = L(T.result);
+  $("rNote").textContent = L("已留") + " " + list.length + " / " + ROUNDS.length + " " + L("年") + (curCat === "music" ? " · " + L("点行可试听") : " · " + L("点行可看预告"));
+  $("picks").innerHTML = "";
+  list.forEach(p => {
+    const row = document.createElement("div"); row.className = "pickrow";
+    row.innerHTML = `<div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button><span class="glob"></span>`;
+    const img = row.querySelector(".rart");
+    if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
+    row.onclick = () => { if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s); } else openTrailer(p.s, p.y); };
+    $("picks").appendChild(row);
+  });
+  if (!list.length) $("picks").innerHTML = `<div class="note">${L("还没有留下任何作品。")}</div>`;
+  $("shareBtn").textContent = L("📋 复制分享文本");
+  $("posterBtn").textContent = L("📥 导出分享海报");
+  $("dmBtn").textContent = L("⚔️ 死斗模式");
+  $("dmBtn").disabled = list.length < 2;
+  $("againBtn").textContent = L("🔄 重新挑战");
+}
+
+function renderDM() {
+  dmLock = false;
+  $("dmTitle").textContent = L("死斗模式 · 只能活一个");
+  $("dmNote").textContent = L("还剩") + " " + pool.length + " " + L("个");
+  $("dmVs").textContent = L(THEMES[design].vs);
+  const g = $("dmGrid"); g.innerHTML = "";
+  const n = pool.length;
+  let i = Math.floor(Math.random() * n), j = Math.floor(Math.random() * (n - 1));
+  if (j >= i) j++;
+  [i, j].forEach(k => {
+    const el = buildCard(pool[k].s, k, "dm", pool[k].y, 0, false);
+    el.classList.add("show");
+    el.onclick = () => {
+      if (dmLock) return; dmLock = true; stopAudio();
+      const other = k === i ? j : i;
+      el.classList.add("win"); g.children[k === i ? 1 : 0].classList.add("lose");
+      setTimeout(() => {
+        pool.splice(other, 1);
+        if (pool.length <= 1) { view = "champ"; render(false); } else renderDM();
+      }, 340);
+    };
+    g.appendChild(el);
+  });
+}
+
+async function renderChamp() {
+  const T = THEMES[design]; $("cup").textContent = T.champ; $("champTitle").textContent = L("唯一的幸存者");
+  const p = pool[0]; dmChampion = p;
+  if (p) {
+    await sendVote(curCat, p.y, p.s, null, true);
+    $("champCard").innerHTML = `<div class="pickrow"><div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div></div>`;
+    const img = $("champCard").querySelector(".rart");
+    if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
+    if (design === "b") burst(innerWidth / 2, innerHeight / 2);
+  } else $("champCard").innerHTML = "";
+  $("champPosterBtn").textContent = L("📥 导出冠军海报 (PNG)");
+  $("backBtn").textContent = L("↩ 返回名单");
+  $("dmAgainBtn").textContent = L("⚔️ 再来一次");
+}
+
+function render(instant) {
+  renderNav(); renderMast(); renderFilters();
+  for (const v of ["play", "result", "dm", "champ"]) $(v).hidden = (v !== view);
+  if (view === "play") renderPlay(instant);
+  else if (view === "result") renderResult();
+  else if (view === "dm") renderDM();
+  else renderChamp();
+}
+
+function openWelcomeModal() {
+  const eraCards = ERAS.map(([k, n]) => `
+    <button class="wcard ${k === fEra ? "on" : ""}" data-wera="${k}">
+      <b>${L(n)}</b>
+      <small>${k === "all" ? L("从1980走到2026完整朝圣") : (k === "8090" ? L("港台黄金年代与大陆摇滚初啼") : (k === "0015" ? L("华语乐坛神仙打架与经典剧集") : L("近期爆款热歌、院线大片与国漫")))}</small>
+    </button>
+  `).join("");
+  openModal(`
+    <h3>🚀 ${L("欢迎来到「只能留一个」")}</h3>
+    <div class="note">${L("每年10部华语经典，你只能救下 1 部；全网实时统计票数，选完还能开启 1v1 死斗！先选一个你想挑战的时代：")}</div>
+    <div class="welcome-grid">${eraCards}</div>
+    <div class="controls" style="justify-content:space-between;margin-bottom:0;">
+      <div style="display:flex;gap:8px;">
+        <button class="fchip ${fCount === "10" ? "on" : ""}" id="wCnt10">${L("10选1 (完整)")}</button>
+        <button class="fchip ${fCount === "5" ? "on" : ""}" id="wCnt5">${L("5选1 (极速盲盒)")}</button>
+      </div>
+      <button class="btn main" id="wStartBtn">${L("开始挑战 ➡️")}</button>
+    </div>
+  `);
+  for (const b of $("mbody").querySelectorAll("[data-wera]")) b.onclick = () => {
+    fEra = b.dataset.wera; ls("so_era", fEra);
+    $("mbody").querySelectorAll("[data-wera]").forEach(x => x.classList.toggle("on", x === b));
+  };
+  $("wCnt10").onclick = () => { fCount = "10"; ls("so_cnt", "10"); $("wCnt10").classList.add("on"); $("wCnt5").classList.remove("on"); };
+  $("wCnt5").onclick = () => { fCount = "5"; ls("so_cnt", "5"); $("wCnt5").classList.add("on"); $("wCnt10").classList.remove("on"); };
+  $("wStartBtn").onclick = () => { closeModal(); switchChannel(); };
+}
+
+async function openRankings(tab = curRankTab) {
+  curRankTab = tab;
+  const cl = sb();
+  const tabsHtml = `
+    <div class="rank-tabs">
+      <button class="rtab ${tab === "save" ? "on" : ""}" onclick="openRankings('save')">📊 ${L("年度保留总榜")}</button>
+      <button class="rtab ${tab === "dm" ? "on" : ""}" onclick="openRankings('dm')">⚔️ ${L("终极死斗冠军榜")}</button>
+    </div>`;
+
+  if (!cl) { openModal(`<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">${L("请先在 app.js 填入 Supabase 密钥。")}</div>`); return; }
+  openModal(`<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">${L("正在加载全球真实投票...")}</div>`);
+
+  let q = cl.from("work_votes").select("*").eq("category", curCat);
+  if (fRegion !== "all") q = q.eq("region", fRegion);
+  if (tab === "dm") q = q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).order("save_count", { ascending: false }).limit(25);
+  else q = q.order("save_count", { ascending: false }).limit(25);
+
+  const { data, error } = await q;
+  if (error) { $("mbody").innerHTML = `<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">❌ ${error.message}</div>`; return; }
+
+  const rows = (data || []).map((it, idx) => {
+    const meta = ITEMS_BY_ID[it.item_id];
+    const title = meta ? itemTitle(meta) : L(it.title);
+    const poster = meta?.poster || "";
+    const stat = tab === "dm"
+      ? `🏆 ${it.dm_wins} ${L("冠")} · ${it.save_count} ${L("票")}`
+      : `🌍 ${it.save_count} ${L("票")}${it.dm_wins ? ` · 🏆 ${it.dm_wins}` : ""}`;
+    return `
+      <div class="pickrow" style="cursor:default">
+        <div class="y">#${idx + 1} · ${it.year}</div>
+        ${poster ? `<img class="rart loaded" src="${poster}" alt=""/>` : ""}
+        <div class="t"><b>${title}</b><small>${L((REGIONS.find(r => r[0] === it.region) || ["", it.region])[1])}</small></div>
+        <div class="glob">${stat}</div>
+      </div>`;
+  }).join("");
+
+  const emptyMsg = tab === "dm" ? L("暂无死斗冠军记录，快去通关一局死斗模式成为首位记录者！") : L("暂无投票，快去投下第一票！");
+  $("mbody").innerHTML = `<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}${rows || `<div class="note">${emptyMsg}</div>`}`;
+}
+window.openRankings = openRankings;
+
+function openJump() {
+  const btns = ROUNDS.map((rr, i) => `<button class="ybtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${rr.y}</button>`).join("");
+  openModal(`<h3>📅 ${L("选择年份")}</h3><div class="ygrid">${btns}</div>`);
+  for (const b of $("mbody").querySelectorAll(".ybtn")) b.onclick = () => {
+    pausedAfterVote = false; S.round = +b.dataset.i; persist(); sel = null; stopAudio(); closeModal(); render(false);
+  };
+}
+
+function exportSharePoster(champ) {
+  const list = pickList(), top = champ || list[0];
+  const cv = document.createElement("canvas"); cv.width = 900; cv.height = 580;
+  const ctx = cv.getContext("2d");
+  const bg = design === "c" ? "#f4efe3" : (design === "b" ? "#05060e" : "#17110a");
+  const fg = design === "c" ? "#26221c" : "#f4e8d2";
+  const ac = design === "b" ? "#25e8ff" : (design === "c" ? "#bf2c26" : "#c9a227");
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, 900, 580);
+  ctx.fillStyle = ac; ctx.font = "bold 26px sans-serif";
+  ctx.fillText(`${L("只能留一个")} · ${L(THEMES[design].label)} (1980–2026)`, 44, 58);
+  if (top) {
+    ctx.fillStyle = fg; ctx.font = "bold 44px sans-serif";
+    ctx.fillText(`《${itemTitle(top.s)}》`, 44, 140);
+    ctx.font = "22px sans-serif"; ctx.fillStyle = ac;
+    ctx.fillText(`${top.y} · ${itemCreator(top.s)}`, 44, 184);
+  }
+  ctx.fillStyle = fg; ctx.font = "18px sans-serif";
+  list.slice(0, 10).forEach((p, idx) => {
+    ctx.fillText(`${p.y}  《${itemTitle(p.s)}》`, 44 + (idx % 2) * 420, 260 + Math.floor(idx / 2) * 48);
+  });
+  const a = document.createElement("a"); a.download = `saveone-${curCat}.png`; a.href = cv.toDataURL("image/png"); a.click();
+}
+
+function fallbackCopy(t) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); toast(L("已复制")); }
+function copyText(t) { navigator.clipboard?.writeText(t).then(() => toast(L("已复制"))).catch(() => fallbackCopy(t)) || fallbackCopy(t); }
+
+$("saveBtn").onclick = doSave;
+$("fastBtn").onclick = () => { timers.forEach(clearTimeout); timers = []; [...$("grid").children].forEach(c => c.classList.add("show")); revealed = $("grid").children.length; upd(); };
+$("jumpBtn").onclick = openJump;
+$("jukeBtn").onclick = () => {
+  if (muted) { toast(L("当前已静音，点右上角 🔇 开启声音")); return; }
+  if (juke) { juke = false; stopAudio(); $("jukeBtn").textContent = L("▶ 连续试听"); }
+  else { juke = true; $("jukeBtn").textContent = L("⏹ 停止试听"); jukePlay(0); }
+};
+$("newBtn").onclick = () => { if (confirm(L("清空本频道进度，重新开始？"))) { pausedAfterVote = false; S = { round: 0, picks: {}, seed: Math.floor(Math.random() * 100000) }; persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null; juke = false; stopAudio(); view = "play"; render(false); } };
+$("shareBtn").onclick = () => copyText("【" + L("只能留一个") + "】" + L("我的选择：") + "\n" + pickList().map(p => p.y + " 《" + itemTitle(p.s) + "》").join("\n"));
+$("posterBtn").onclick = () => exportSharePoster(null);
+$("champPosterBtn").onclick = () => exportSharePoster(dmChampion);
+$("againBtn").onclick = () => { pausedAfterVote = false; S = { round: 0, picks: {}, seed: Math.floor(Math.random() * 100000) }; persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null; view = "play"; render(false); };
+$("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); view = "dm"; render(false); };
+$("dmNavBtn").onclick = () => {
+  const list = pickList();
+  if (list.length < 2) { toast(L("请至少先在 2 个年份留下作品，再开启死斗模式！")); return; }
+  pausedAfterVote = false; stopAudio(); pool = list; view = "dm"; render(false);
+};
+$("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); view = "dm"; render(false); };
+$("backBtn").onclick = () => { stopAudio(); view = "result"; render(false); };
+$("rankBtn").onclick = () => openRankings("save");
+$("langBtn").onclick = () => {
+  if (uiLang === "cn") { if (!window.OpenCC) { toast("繁体组件加载中，请稍后再试"); return; } uiLang = "tw"; }
+  else uiLang = "cn";
+  ls("so_lang", uiLang); render(true);
+};
+$("muteBtn").onclick = () => {
+  muted = !muted; au.muted = muted; ls("so_mute", muted ? "1" : "0");
+  if (muted) { juke = false; stopAudio(); if (view === "play") $("jukeBtn").textContent = L("▶ 连续试听"); }
+  renderNav();
+};
+$("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+
+(async () => {
+  try {
+    const tr = await fetch("./data/trivia.json?v=8", { cache: "no-store" });
+    if (tr.ok) TRIVIA = await tr.json();
+  } catch {}
+  for (const c of CATS) {
+    try {
+      const r = await fetch(`./data/${c.id}.json?v=8`, { cache: "no-store" });
+      if (r.ok) {
+        CATALOGS[c.id] = await r.json();
+        Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
+      }
+    } catch {}
+  }
+  S = loadState();
+  ROUNDS = buildRounds(S.seed, S.picks);
+  view = S.round >= ROUNDS.length ? "result" : "play";
+  render(false);
+  if (!ls("so_welcomed_v1")) { ls("so_welcomed_v1", "1"); openWelcomeModal(); }
+})();
