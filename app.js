@@ -372,7 +372,8 @@ function renderFilters() {
   $("modeLabel").textContent = L("赛制");
   const eraBtns = ERAS.map(([k, n]) => `<button class="fchip ${k === fEra ? "on" : ""}" data-era="${k}">${L(n)}</button>`).join("");
   const cntBtns = COUNTS.map(([k, n]) => `<button class="fchip ${k === fCount ? "on" : ""}" data-cnt="${k}">${L(n)}</button>`).join("");
-  $("modeChips").innerHTML = eraBtns + `<span class="fsep">|</span>` + cntBtns;
+  $("modeChips").innerHTML = eraBtns + `<span class="fsep">|</span>` + cntBtns + `<span class="fsep">|</span><button class="fchip" id="openGuideBtn">🚀 ${L("开局向导")}</button>`;
+  $("openGuideBtn").onclick = openWelcomeModal;  $("modeChips").innerHTML = eraBtns + `<span class="fsep">|</span>` + cntBtns;
 
   for (const b of $("modeChips").querySelectorAll("[data-era]")) b.onclick = () => {
     if (fEra === b.dataset.era) return;
@@ -567,6 +568,13 @@ function render(instant) {
 }
 
 function openWelcomeModal() {
+  const catIcons = { music:"🎵", movie:"🎬", tv:"📺", animation:"🎨" };
+  const catCards = CATS.map(c => `
+    <button class="wcard ${c.id === curCat ? "on" : ""}" data-wcat="${c.id}" style="text-align:center;padding:10px 6px;">
+      <div style="font-size:20px;margin-bottom:2px;">${catIcons[c.id]}</div>
+      <b>${uiLang === "tw" ? c.tc : c.sc}</b>
+    </button>
+  `).join("");
   const eraCards = ERAS.map(([k, n]) => `
     <button class="wcard ${k === fEra ? "on" : ""}" data-wera="${k}">
       <b>${L(n)}</b>
@@ -575,8 +583,11 @@ function openWelcomeModal() {
   `).join("");
   openModal(`
     <h3>🚀 ${L("欢迎来到「只能留一个」")}</h3>
-    <div class="note">${L("每年10部华语经典，你只能救下 1 部；全网实时统计票数，选完还能开启 1v1 死斗！先选一个你想挑战的时代：")}</div>
-    <div class="welcome-grid">${eraCards}</div>
+    <div class="note">${L("先选你想挑战的类型、时代与赛制，全网实时统计票数，选完还能开启 1v1 死斗！")}</div>
+    <div style="font-size:12px;opacity:.7;margin-top:8px;">1. ${L("选择分类")}</div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 12px;">${catCards}</div>
+    <div style="font-size:12px;opacity:.7;">2. ${L("选择时代")}</div>
+    <div class="welcome-grid" style="margin:8px 0 14px;">${eraCards}</div>
     <div class="controls" style="justify-content:space-between;margin-bottom:0;">
       <div style="display:flex;gap:8px;">
         <button class="fchip ${fCount === "10" ? "on" : ""}" id="wCnt10">${L("10选1 (完整)")}</button>
@@ -585,6 +596,10 @@ function openWelcomeModal() {
       <button class="btn main" id="wStartBtn">${L("开始挑战 ➡️")}</button>
     </div>
   `);
+  for (const b of $("mbody").querySelectorAll("[data-wcat]")) b.onclick = () => {
+    curCat = b.dataset.wcat; ls("so_cat", curCat); fRegion = "all"; fGenre = "all";
+    $("mbody").querySelectorAll("[data-wcat]").forEach(x => x.classList.toggle("on", x === b));
+  };
   for (const b of $("mbody").querySelectorAll("[data-wera]")) b.onclick = () => {
     fEra = b.dataset.wera; ls("so_era", fEra);
     $("mbody").querySelectorAll("[data-wera]").forEach(x => x.classList.toggle("on", x === b));
@@ -722,5 +737,5 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal()
   ROUNDS = buildRounds(S.seed, S.picks);
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
-  if (!ls("so_welcomed_v1")) { ls("so_welcomed_v1", "1"); openWelcomeModal(); }
+  if (!ls("so_welcomed_v2")) { ls("so_welcomed_v2", "1"); openWelcomeModal(); }
 })();
