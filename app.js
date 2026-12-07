@@ -1,5 +1,5 @@
-const SUPABASE_URL = "在这里填入你的_PROJECT_URL".trim();
-const SUPABASE_ANON_KEY = "在这里填入你的_ANON_PUBLIC_KEY".trim();
+const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
+const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
 
 const CATS = [
   { id: "music", sc: "中文歌", tc: "中文歌", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
