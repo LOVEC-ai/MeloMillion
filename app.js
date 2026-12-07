@@ -1,5 +1,5 @@
-const SUPABASE_URL = "在这里填入你的_PROJECT_URL".trim();
-const SUPABASE_ANON_KEY = "在这里填入你的_ANON_PUBLIC_KEY".trim();
+const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
+const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
 
 const CATS = [
   { id: "music", sc: "中文歌", tc: "中文歌", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
@@ -458,36 +458,84 @@ async function renderPlay(instant, scrollTrivia = false) {
   upd();
 }
 
+function computeDecadeTitle(list) {
+  const regCount = { HK: 0, TW: 0, CN: 0, MO: 0 };
+  const genCount = {};
+  list.forEach(p => {
+    regCount[p.s.region] = (regCount[p.s.region] || 0) + 1;
+    genCount[p.s.genre] = (genCount[p.s.genre] || 0) + 1;
+  });
+  const n = list.length || 1;
+  let mainTitle = "中港澳台全能品鉴家";
+  if (regCount.HK / n >= 0.55) mainTitle = "港风黄金一代";
+  else if (regCount.TW / n >= 0.55) mainTitle = "宝岛文艺浪漫派";
+  else if (regCount.CN / n >= 0.55) mainTitle = "内地时代见证者";
+
+  const topG = Object.entries(genCount).sort((a, b) => b[1] - a[1])[0]?.[0];
+  const gName = (GENRES_BY_CAT[curCat] || []).find(g => g[0] === topG)?.[1] || "";
+  return gName && topG !== "all" ? `${mainTitle} · ${gName}控` : mainTitle;
+}
+
+function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
+  const titleTag = computeDecadeTitle(decadePicks);
+  const rowsHtml = decadePicks.map(p => `
+    <div class="pickrow" data-hy="${p.y}" style="cursor:pointer;">
+      <div class="y">${p.y}</div>
+      ${p.s.poster ? `<img class="rart loaded" src="${p.s.poster}" alt=""/>` : ""}
+      <div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div>
+      <span style="font-size:12px;opacity:.7;">${curCat === "music" ? "▶" : "🎬"}</span>
+    </div>
+  `).join("");
+
+  openModal(`
+    <h3>☕ ${L("中场休息")} · ${decadeStart}–${decadeEnd} ${L("十年结算")}</h3>
+    <div style="margin:6px 0 12px;padding:10px 14px;border-radius:10px;border:1px solid var(--acc);background:rgba(245,158,11,.1);">
+      <div style="font-size:12px;opacity:.75;">${L("本十年你的品味称号")}</div>
+      <div style="font-size:18px;font-weight:900;color:var(--acc);margin-top:2px;">🏅 ${L(titleTag)}</div>
+    </div>
+    <div style="max-height:42vh;overflow:auto;">${rowsHtml}</div>
+    <div class="controls" style="justify-content:space-between;margin-bottom:0;">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn" id="htDmBtn">⚔️ ${L("先打一局十年小死斗")}</button>
+        <button class="btn" id="htCopyBtn">📋 ${L("复制这十年")}</button>
+      </div>
+      <button class="btn main" id="htNextBtn">${L("继续下一十年")} ➡️</button>
+    </div>
+  `);
+
+  for (const row of $("mbody").querySelectorAll("[data-hy]")) {
+    const p = decadePicks.find(x => x.y === row.dataset.hy);
+    if (!p) continue;
+    row.onclick = () => {
+      if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s); }
+      else openTrailer(p.s, p.y);
+    };
+  }
+  $("htNextBtn").onclick = () => { stopAudio(); closeModal(); };
+  $("htCopyBtn").onclick = () => copyText(`【${L("只能留一个")} · ${decadeStart}–${decadeEnd}】\n🏅 ${L(titleTag)}\n` + decadePicks.map(p => `${p.y} 《${itemTitle(p.s)}》`).join("\n"));
+  $("htDmBtn").onclick = () => {
+    stopAudio(); closeModal();
+    pool = [...decadePicks];
+    view = "dm"; render(false);
+  };
+}
+
 function advanceRound() {
+  const finishedYear = Number(ROUNDS[S.round]?.y);
   pausedAfterVote = false;
   S.round++;
   persist();
   stopAudio(); juke = false; sel = null;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
-}
 
-async function doSave() {
-  const r = ROUNDS[S.round];
-  const oldIdx = getPickedIndex(r);
-  if (pausedAfterVote && sel === oldIdx) {
-    advanceRound();
-    return;
+  if (view === "play" && [1989, 1999, 2009, 2019].includes(finishedYear)) {
+    const dStart = finishedYear - 9;
+    const decadePicks = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
+    if (decadePicks.length >= 2) {
+      setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 260);
+    }
   }
-  if (saving) return;
-  const chosen = sel, item = r.items[chosen];
-  const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
-  saving = true; upd();
-  $("grid").children[chosen].classList.add("saved");
-  if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
-
-  await sendVote(curCat, r.y, item, oldItemId, false);
-  S.picks[r.y] = item.id;
-  persist();
-  saving = false;
-  pausedAfterVote = true;
-  toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
-  await renderPlay(true, true);
 }
 
 function pickList() {
@@ -554,7 +602,7 @@ async function renderChamp() {
     if (design === "b") burst(innerWidth / 2, innerHeight / 2);
   } else $("champCard").innerHTML = "";
   $("champPosterBtn").textContent = L("📥 导出冠军海报 (PNG)");
-  $("backBtn").textContent = L("↩ 返回名单");
+  $("backBtn").textContent = S.round < ROUNDS.length ? L("↩ 继续下一十年") : L("↩ 返回名单");
   $("dmAgainBtn").textContent = L("⚔️ 再来一次");
 }
 
@@ -704,7 +752,7 @@ $("dmNavBtn").onclick = () => {
   pausedAfterVote = false; stopAudio(); pool = list; view = "dm"; render(false);
 };
 $("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); view = "dm"; render(false); };
-$("backBtn").onclick = () => { stopAudio(); view = "result"; render(false); };
+$("backBtn").onclick = () => { stopAudio(); view = S.round < ROUNDS.length ? "play" : "result"; render(false); };
 $("rankBtn").onclick = () => openRankings("save");
 $("langBtn").onclick = () => {
   if (uiLang === "cn") { if (!window.OpenCC) { toast("繁体组件加载中，请稍后再试"); return; } uiLang = "tw"; }
