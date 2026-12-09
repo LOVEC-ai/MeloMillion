@@ -354,7 +354,7 @@ function ensureModeRow() {
     row = document.createElement("div");
     row.id = "modeFilterRow";
     row.className = "frow";
-    row.innerHTML = `<span class="flabel" id="modeLabel">模式</span><div class="fchips" id="modeChips"></div>`;
+    row.innerHTML = `<span class="flabel" id="modeLabel">赛制</span><div class="fchips" id="modeChips"></div>`;
     $("filters").appendChild(row);
   }
   return row;
@@ -373,7 +373,7 @@ function renderFilters() {
   const eraBtns = ERAS.map(([k, n]) => `<button class="fchip ${k === fEra ? "on" : ""}" data-era="${k}">${L(n)}</button>`).join("");
   const cntBtns = COUNTS.map(([k, n]) => `<button class="fchip ${k === fCount ? "on" : ""}" data-cnt="${k}">${L(n)}</button>`).join("");
   $("modeChips").innerHTML = eraBtns + `<span class="fsep">|</span>` + cntBtns + `<span class="fsep">|</span><button class="fchip" id="openGuideBtn">🚀 ${L("开局向导")}</button>`;
-  $("openGuideBtn").onclick = openWelcomeModal;  $("modeChips").innerHTML = eraBtns + `<span class="fsep">|</span>` + cntBtns;
+  $("openGuideBtn").onclick = openWelcomeModal;
 
   for (const b of $("modeChips").querySelectorAll("[data-era]")) b.onclick = () => {
     if (fEra === b.dataset.era) return;
@@ -496,7 +496,7 @@ function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
     <div style="max-height:42vh;overflow:auto;">${rowsHtml}</div>
     <div class="controls" style="justify-content:space-between;margin-bottom:0;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn" id="htDmBtn">⚔️ ${L("先打一局十年小死斗")}</button>
+        <button class="btn" id="htDmBtn" ${decadePicks.length < 2 ? "disabled" : ""}>⚔️ ${L("先打一局十年小死斗")}</button>
         <button class="btn" id="htCopyBtn">📋 ${L("复制这十年")}</button>
       </div>
       <button class="btn main" id="htNextBtn">${L("继续下一十年")} ➡️</button>
@@ -514,6 +514,7 @@ function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
   $("htNextBtn").onclick = () => { stopAudio(); closeModal(); };
   $("htCopyBtn").onclick = () => copyText(`【${L("只能留一个")} · ${decadeStart}–${decadeEnd}】\n🏅 ${L(titleTag)}\n` + decadePicks.map(p => `${p.y} 《${itemTitle(p.s)}》`).join("\n"));
   $("htDmBtn").onclick = () => {
+    if (decadePicks.length < 2) return;
     stopAudio(); closeModal();
     pool = [...decadePicks];
     view = "dm"; render(false);
@@ -532,10 +533,33 @@ function advanceRound() {
   if (view === "play" && [1989, 1999, 2009, 2019].includes(finishedYear)) {
     const dStart = finishedYear - 9;
     const decadePicks = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
-    if (decadePicks.length >= 2) {
+    if (decadePicks.length >= 1) {
       setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 260);
     }
   }
+}
+
+async function doSave() {
+  const r = ROUNDS[S.round];
+  const oldIdx = getPickedIndex(r);
+  if (pausedAfterVote && sel === oldIdx) {
+    advanceRound();
+    return;
+  }
+  if (saving) return;
+  const chosen = sel, item = r.items[chosen];
+  const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
+  saving = true; upd();
+  $("grid").children[chosen].classList.add("saved");
+  if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
+
+  await sendVote(curCat, r.y, item, oldItemId, false);
+  S.picks[r.y] = item.id;
+  persist();
+  saving = false;
+  pausedAfterVote = true;
+  toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
+  await renderPlay(true, true);
 }
 
 function pickList() {
@@ -769,12 +793,12 @@ document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal()
 
 (async () => {
   try {
-    const tr = await fetch("./data/trivia.json?v=8", { cache: "no-store" });
+    const tr = await fetch("./data/trivia.json?v=11", { cache: "no-store" });
     if (tr.ok) TRIVIA = await tr.json();
   } catch {}
   for (const c of CATS) {
     try {
-      const r = await fetch(`./data/${c.id}.json?v=8`, { cache: "no-store" });
+      const r = await fetch(`./data/${c.id}.json?v=11`, { cache: "no-store" });
       if (r.ok) {
         CATALOGS[c.id] = await r.json();
         Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
