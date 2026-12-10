@@ -81,6 +81,41 @@ function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on
 function openModal(h) { $("mbody").innerHTML = h; $("modal").hidden = false; }
 function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
 
+let _actx = null;
+function playSfx(kind) {
+  if (muted) return;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!_actx) _actx = new AC();
+    if (_actx.state === "suspended") _actx.resume();
+    const t = _actx.currentTime;
+    const tone = (freq, dur, type = "sine", vol = 0.08, delay = 0, endFreq = null) => {
+      const o = _actx.createOscillator(), g = _actx.createGain();
+      o.type = type; o.frequency.setValueAtTime(freq, t + delay);
+      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + delay + dur);
+      g.gain.setValueAtTime(0.001, t + delay);
+      g.gain.linearRampToValueAtTime(vol, t + delay + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+      o.connect(g); g.connect(_actx.destination);
+      o.start(t + delay); o.stop(t + delay + dur + 0.02);
+    };
+    if (design === "a") {
+      if (kind === "pick") tone(320, 0.06, "triangle", 0.06, 0, 180);
+      else if (kind === "confirm") { tone(196, 0.14, "sine", 0.09, 0, 130); tone(523.25, 0.22, "triangle", 0.05, 0.04); }
+      else if (kind === "win") [392, 493.88, 587.33, 783.99].forEach((f, idx) => tone(f, 0.35, "triangle", 0.06, idx * 0.07));
+    } else if (design === "b") {
+      if (kind === "pick") tone(580, 0.07, "sine", 0.06, 0, 880);
+      else if (kind === "confirm") { tone(523.25, 0.09, "square", 0.035, 0); tone(783.99, 0.14, "triangle", 0.06, 0.06); }
+      else if (kind === "win") [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => tone(f, 0.28, "triangle", 0.06, idx * 0.06));
+    } else {
+      if (kind === "pick") tone(440, 0.05, "sine", 0.05, 0, 330);
+      else if (kind === "confirm") { tone(165, 0.16, "triangle", 0.11, 0, 85); tone(659.25, 0.18, "sine", 0.04, 0.03); }
+      else if (kind === "win") [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((f, idx) => tone(f, 0.36, "sine", 0.06, idx * 0.065));
+    }
+  } catch {}
+}
+
 function sb() {
   try {
     if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY.includes("在这里填入") || !window.supabase) return null;
@@ -269,7 +304,7 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
       <span class="glyph">${emoji}</span>
       <div class="wave"><i></i><i></i><i></i><i></i><i></i></div>
       <button class="play" aria-label="媒体">${curCat === "music" ? "▶" : "🎬 " + L("预告")}</button>
-      <span class="rtag">${L(regLabel)}</span>
+      <span class="rtag">${ctx === "dm" ? `${year} · ` : ""}${L(regLabel)}</span>
       <span class="seal">${L("留")}</span>
       <span class="lock">LOCK</span>
     </div>
@@ -297,6 +332,7 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
   if (ctx === "round") {
     el.onclick = () => {
       if (saving || !el.classList.contains("show")) return;
+      playSfx("pick");
       sel = i;
       [...$("grid").children].forEach((c, j) => c.classList.toggle("sel", j === i));
       const r = ROUNDS[S.round];
@@ -551,6 +587,7 @@ async function doSave() {
   const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
   saving = true; upd();
   $("grid").children[chosen].classList.add("saved");
+    playSfx("confirm");
   if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
 
   await sendVote(curCat, r.y, item, oldItemId, false);
@@ -590,10 +627,19 @@ function renderResult() {
   $("againBtn").textContent = L("🔄 重新挑战");
 }
 
+let dmTotal = 0;
 function renderDM() {
   dmLock = false;
-  $("dmTitle").textContent = L("死斗模式 · 只能活一个");
-  $("dmNote").textContent = L("还剩") + " " + pool.length + " " + L("个");
+  if (!dmTotal || pool.length > dmTotal) dmTotal = pool.length;
+  const doneMatches = dmTotal - pool.length;
+  const totalMatches = Math.max(1, dmTotal - 1);
+  let stageText = "⚔️ 淘汰赛";
+  if (pool.length === 2) stageText = "👑 终极总决赛";
+  else if (pool.length <= 4) stageText = "⚡ 半决赛";
+  else if (pool.length <= 8) stageText = "🔥 八强争夺战";
+
+  $("dmTitle").textContent = `${L("死斗模式")} · ${L(stageText)}`;
+  $("dmNote").innerHTML = `${L("第")} ${doneMatches + 1} / ${totalMatches} ${L("场对决")} · ${L("还剩")} ${pool.length} ${L("个")}<div class="vbar" style="max-width:340px;margin-top:8px;"><div class="vtrack"><div class="vfill" style="width:${Math.round((doneMatches / totalMatches) * 100)}%"></div></div></div>`;
   $("dmVs").textContent = L(THEMES[design].vs);
   const g = $("dmGrid"); g.innerHTML = "";
   const n = pool.length;
@@ -604,11 +650,12 @@ function renderDM() {
     el.classList.add("show");
     el.onclick = () => {
       if (dmLock) return; dmLock = true; stopAudio();
+      playSfx("confirm");
       const other = k === i ? j : i;
       el.classList.add("win"); g.children[k === i ? 1 : 0].classList.add("lose");
       setTimeout(() => {
         pool.splice(other, 1);
-        if (pool.length <= 1) { view = "champ"; render(false); } else renderDM();
+        if (pool.length <= 1) { dmTotal = 0; view = "champ"; render(false); } else renderDM();
       }, 340);
     };
     g.appendChild(el);
@@ -619,6 +666,7 @@ async function renderChamp() {
   const T = THEMES[design]; $("cup").textContent = T.champ; $("champTitle").textContent = L("唯一的幸存者");
   const p = pool[0]; dmChampion = p;
   if (p) {
+    playSfx("win");
     await sendVote(curCat, p.y, p.s, null, true);
     $("champCard").innerHTML = `<div class="pickrow"><div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div></div>`;
     const img = $("champCard").querySelector(".rart");
