@@ -606,11 +606,80 @@ function pickList() {
   }).filter(Boolean);
 }
 
-function renderResult() {
+async function computeTasteStats(list) {
+  const reg = { HK: 0, TW: 0, CN: 0, MO: 0 };
+  list.forEach(p => { reg[p.s.region] = (reg[p.s.region] || 0) + 1; });
+  const n = list.length || 1;
+  const regPct = {
+    HK: Math.round((reg.HK / n) * 100),
+    TW: Math.round((reg.TW / n) * 100),
+    CN: Math.round((reg.CN / n) * 100),
+    MO: Math.round((reg.MO / n) * 100)
+  };
+
+  let syncPct = null;
+  const cl = sb();
+  if (cl && list.length) {
+    try {
+      const years = list.map(p => Number(p.y));
+      const { data } = await cl.from("work_votes").select("year, item_id, save_count").eq("category", curCat).in("year", years);
+      if (data && data.length) {
+        const byYear = {};
+        data.forEach(d => { (byYear[d.year] = byYear[d.year] || []).push(d); });
+        let scoreSum = 0, counted = 0;
+        list.forEach(p => {
+          const arr = byYear[Number(p.y)] || [];
+          const maxV = Math.max(0, ...arr.map(x => x.save_count));
+          if (maxV > 0) {
+            const mine = arr.find(x => x.item_id === p.s.id)?.save_count || 0;
+            scoreSum += mine / maxV;
+            counted++;
+          }
+        });
+        if (counted > 0) syncPct = Math.round((scoreSum / counted) * 100);
+      }
+    } catch {}
+  }
+
+  let syncLabel = "暂无足够全网数据";
+  if (syncPct != null) {
+    if (syncPct >= 80) syncLabel = "全民公约数 · 时代风向标";
+    else if (syncPct >= 50) syncLabel = "雅俗共赏 · 有主见的经典派";
+    else syncLabel = "遗珠猎人 · 独行侠品味";
+  }
+  return { regPct, syncPct, syncLabel, title: computeDecadeTitle(list) };
+}
+
+async function renderResult() {
   const T = THEMES[design], list = pickList();
   $("rTitle").textContent = L(T.result);
   $("rNote").textContent = L("已留") + " " + list.length + " / " + ROUNDS.length + " " + L("年") + (curCat === "music" ? " · " + L("点行可试听") : " · " + L("点行可看预告"));
   $("picks").innerHTML = "";
+
+  if (list.length) {
+    const statBox = document.createElement("div");
+    statBox.style.cssText = "margin:10px 0 16px;padding:14px 16px;border-radius:14px;border:1px solid var(--acc);background:rgba(255,255,255,.03);";
+    statBox.innerHTML = `<div style="font-size:13px;opacity:.75;">${L("正在生成你的品味鉴定报告...")}</div>`;
+    $("picks").appendChild(statBox);
+
+    computeTasteStats(list).then(st => {
+      statBox.innerHTML = `
+        <div style="font-size:12px;opacity:.72;">${L("专属品味鉴定")}</div>
+        <div style="font-size:19px;font-weight:900;color:var(--acc);margin:3px 0 10px;">🏅 ${L(st.title)}</div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px;">
+          <span>🇭🇰 ${L("含港量")} <b>${st.regPct.HK}%</b></span>
+          <span>🇹🇼 ${L("含台量")} <b>${st.regPct.TW}%</b></span>
+          <span>🇨🇳 ${L("含陆量")} <b>${st.regPct.CN}%</b></span>
+          ${st.regPct.MO ? `<span>🇲🇴 ${L("含澳量")} <b>${st.regPct.MO}%</b></span>` : ""}
+        </div>
+        <div style="margin-top:8px;font-size:13px;">
+          🌍 ${L("全网大众同步率")}：<b>${st.syncPct != null ? st.syncPct + "%" : "--"}</b>
+          <span style="opacity:.75;margin-left:6px;">(${L(st.syncLabel)})</span>
+        </div>
+      `;
+    });
+  }
+
   list.forEach(p => {
     const row = document.createElement("div"); row.className = "pickrow";
     row.innerHTML = `<div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button><span class="glob"></span>`;
@@ -621,7 +690,7 @@ function renderResult() {
   });
   if (!list.length) $("picks").innerHTML = `<div class="note">${L("还没有留下任何作品。")}</div>`;
   $("shareBtn").textContent = L("📋 复制分享文本");
-  $("posterBtn").textContent = L("📥 导出分享海报");
+  $("posterBtn").textContent = L("📥 生成 9:16 鉴定海报");
   $("dmBtn").textContent = L("⚔️ 死斗模式");
   $("dmBtn").disabled = list.length < 2;
   $("againBtn").textContent = L("🔄 重新挑战");
@@ -778,27 +847,119 @@ function openJump() {
   };
 }
 
-function exportSharePoster(champ) {
-  const list = pickList(), top = champ || list[0];
-  const cv = document.createElement("canvas"); cv.width = 900; cv.height = 580;
+async function exportSharePoster(champ) {
+  const list = pickList();
+  if (!list.length && !champ) { toast(L("请先留下至少 1 部作品再生成海报")); return; }
+  toast(L("正在绘制 9:16 高清鉴定海报..."));
+  const stats = await computeTasteStats(list.length ? list : [champ]);
+  const top = champ || list[0];
+
+  const cv = document.createElement("canvas");
+  cv.width = 1080; cv.height = 1920;
   const ctx = cv.getContext("2d");
-  const bg = design === "c" ? "#f4efe3" : (design === "b" ? "#05060e" : "#17110a");
-  const fg = design === "c" ? "#26221c" : "#f4e8d2";
-  const ac = design === "b" ? "#25e8ff" : (design === "c" ? "#bf2c26" : "#c9a227");
-  ctx.fillStyle = bg; ctx.fillRect(0, 0, 900, 580);
-  ctx.fillStyle = ac; ctx.font = "bold 26px sans-serif";
-  ctx.fillText(`${L("只能留一个")} · ${L(THEMES[design].label)} (1980–2026)`, 44, 58);
+
+  const pal = design === "c"
+    ? { bg1:"#f4efe3", bg2:"#e8dec6", fg:"#26221c", muted:"#7a7060", ac:"#bf2c26", ac2:"#2f6e5d", card:"#fbf7ec", border:"#d8cfbc" }
+    : (design === "b"
+      ? { bg1:"#05060e", bg2:"#120b24", fg:"#e8f0ff", muted:"#8a96bd", ac:"#25e8ff", ac2:"#ff2e97", card:"#0c0f1e", border:"#243056" }
+      : { bg1:"#17110a", bg2:"#271b0f", fg:"#f4e8d2", muted:"#a8977c", ac:"#c9a227", ac2:"#d9482b", card:"#241a10", border:"#453420" });
+
+  const fit = (txt, maxW) => {
+    let s = String(txt || "");
+    while (s.length > 1 && ctx.measureText(s).width > maxW) s = s.slice(0, -1);
+    return s === String(txt || "") ? s : s.slice(0, -1) + "…";
+  };
+
+  // 背景渐变与边框装饰
+  const g = ctx.createLinearGradient(0, 0, 1080, 1920);
+  g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
+
+  ctx.strokeStyle = pal.border; ctx.lineWidth = 4;
+  ctx.strokeRect(36, 36, 1008, 1848);
+
+  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+  const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
+  const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
+
+  // 顶部抬头
+  ctx.fillStyle = pal.ac; ctx.font = "bold 34px sans-serif";
+  ctx.fillText(`${L("只能留一个")} · ${catName}`, 76, 114);
+  ctx.fillStyle = pal.muted; ctx.font = "26px sans-serif";
+  ctx.fillText(`${L(THEMES[design].label)} · ${eraMeta[2]}–${eraMeta[3]} · ${L(fCount + "选1")}`, 76, 158);
+
+  // 称号与头号作品卡片
+  ctx.fillStyle = pal.card; ctx.strokeStyle = pal.ac; ctx.lineWidth = 3;
+  ctx.fillRect(72, 198, 936, 360); ctx.strokeRect(72, 198, 936, 360);
+
+  ctx.fillStyle = pal.ac2; ctx.font = "bold 28px sans-serif";
+  ctx.fillText(champ ? `🏆 ${L("终极死斗唯一冠军")}` : `✨ ${L("我的年度代表作")}`, 108, 256);
+
   if (top) {
-    ctx.fillStyle = fg; ctx.font = "bold 44px sans-serif";
-    ctx.fillText(`《${itemTitle(top.s)}》`, 44, 140);
-    ctx.font = "22px sans-serif"; ctx.fillStyle = ac;
-    ctx.fillText(`${top.y} · ${itemCreator(top.s)}`, 44, 184);
+    ctx.fillStyle = pal.fg; ctx.font = "bold 56px sans-serif";
+    ctx.fillText(fit(`《${itemTitle(top.s)}》`, 860), 108, 336);
+    ctx.fillStyle = pal.muted; ctx.font = "28px sans-serif";
+    ctx.fillText(fit(`${top.y} · ${itemCreator(top.s)}`, 860), 108, 392);
   }
-  ctx.fillStyle = fg; ctx.font = "18px sans-serif";
-  list.slice(0, 10).forEach((p, idx) => {
-    ctx.fillText(`${p.y}  《${itemTitle(p.s)}》`, 44 + (idx % 2) * 420, 260 + Math.floor(idx / 2) * 48);
+  ctx.fillStyle = pal.ac; ctx.font = "bold 32px sans-serif";
+  ctx.fillText(fit(`🏅 ${L("品味称号")}：${L(stats.title)}`, 860), 108, 496);
+
+  // 含港/台/陆占比 + 大众同步率面板
+  ctx.fillStyle = pal.card; ctx.strokeStyle = pal.border; ctx.lineWidth = 2;
+  ctx.fillRect(72, 588, 936, 250); ctx.strokeRect(72, 588, 936, 250);
+
+  ctx.fillStyle = pal.fg; ctx.font = "bold 30px sans-serif";
+  ctx.fillText(`📊 ${L("文化基因成分")}`, 108, 646);
+
+  const bars = [
+    [L("含港量"), stats.regPct.HK, pal.ac],
+    [L("含台量"), stats.regPct.TW, pal.ac2],
+    [L("含陆量"), stats.regPct.CN, "#10b981"]
+  ];
+  bars.forEach(([label, pct, col], idx) => {
+    const x = 108 + idx * 296;
+    ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
+    ctx.fillText(`${label} ${pct}%`, x, 702);
+    ctx.fillStyle = pal.border; ctx.fillRect(x, 718, 250, 14);
+    ctx.fillStyle = col; ctx.fillRect(x, 718, Math.round(250 * pct / 100), 14);
   });
-  const a = document.createElement("a"); a.download = `saveone-${curCat}.png`; a.href = cv.toDataURL("image/png"); a.click();
+
+  ctx.fillStyle = pal.fg; ctx.font = "bold 28px sans-serif";
+  const syncTxt = stats.syncPct != null ? `${stats.syncPct}%  (${L(stats.syncLabel)})` : L("待更多全网投票解锁");
+  ctx.fillText(`🌍 ${L("大众同步率")}：${fit(syncTxt, 680)}`, 108, 796);
+
+  // 精选清单（双栏展示最多 16 项）
+  ctx.fillStyle = pal.ac; ctx.font = "bold 30px sans-serif";
+  ctx.fillText(`📜 ${L("我的保留清单")} (${list.length} ${L("年")})`, 76, 906);
+
+  const step = Math.max(1, Math.floor(list.length / 16));
+  const picksShow = list.filter((_, i) => i % step === 0).slice(0, 16);
+  picksShow.forEach((p, idx) => {
+    const col = idx % 2, row = Math.floor(idx / 2);
+    const x = 76 + col * 476, y = 970 + row * 100;
+    ctx.fillStyle = pal.card; ctx.fillRect(x, y - 42, 452, 82);
+    ctx.strokeStyle = pal.border; ctx.strokeRect(x, y - 42, 452, 82);
+    ctx.fillStyle = pal.ac; ctx.font = "bold 24px sans-serif";
+    ctx.fillText(p.y, x + 18, y + 6);
+    ctx.fillStyle = pal.fg; ctx.font = "bold 24px sans-serif";
+    ctx.fillText(fit(`《${itemTitle(p.s)}》`, 330), x + 98, y + 6);
+  });
+
+  // 底部签名
+  ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
+  ctx.fillText(`${L("只能留一个 · 华语经典编年史")}  |  ${location.host}`, 76, 1842);
+
+  const dataUrl = cv.toDataURL("image/png");
+  openModal(`
+    <h3>📥 ${L("9:16 竖版鉴定海报已生成")}</h3>
+    <div class="note">${L("手机端请长按下方图片保存到相册，电脑端可点击下方按钮下载：")}</div>
+    <div style="text-align:center;margin:10px 0;">
+      <img src="${dataUrl}" alt="poster" style="max-height:54vh;max-width:100%;border-radius:12px;border:1px solid var(--acc);"/>
+    </div>
+    <div class="controls center" style="margin-bottom:0;">
+      <a class="btn main" href="${dataUrl}" download="saveone-${curCat}-9x16.png">📥 ${L("下载高清长图 (PNG)")}</a>
+    </div>
+  `);
 }
 
 function fallbackCopy(t) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); toast(L("已复制")); }
