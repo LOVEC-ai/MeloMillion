@@ -11,6 +11,15 @@
 <meta property="og:url" content="https://lovec-ai.github.io/MeloMillion/"/>
 <meta property="og:image" content="https://lovec-ai.github.io/MeloMillion/cover.png"/>
 <meta name="twitter:card" content="summary_large_image"/>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https://image.tmdb.org https://*.mzstatic.com https://*.dzcdn.net https://i.ytimg.com; media-src 'self' https://*.apple.com https://*.mzstatic.com; connect-src 'self' https://*.supabase.co https://itunes.apple.com https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self';"/>
+<meta name="referrer" content="strict-origin-when-cross-origin"/>
+<meta property="og:type" content="website"/>
+<meta property="og:title" content="只能留一个 · 华语经典 1980–2026"/>
+<meta property="og:description" content="1980–2026 四十七载华语金曲、电影、影视、动画每年 10 选 1，支持 30 秒盲盒试听、预告片、全球真实投票与好友隔空 Battle！"/>
+<meta property="og:url" content="https://lovec-ai.github.io/MeloMillion/"/>
+<meta property="og:image" content="https://lovec-ai.github.io/MeloMillion/cover.png"/>
+<meta name="twitter:card" content="summary_large_image"/>
+<script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" async defer></script>
 <title>只能留一个 · 1980–2026</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23d9482b'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23f4e8d2' font-family='serif' font-weight='bold'>留</text></svg>"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
@@ -303,6 +312,13 @@ body[data-design="c"] #mclose{color:#8a8172}
   .wiz-card{padding:20px 16px}
 }
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.seq-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.seq-right{display:flex;align-items:center;gap:10px}
+.seq-time{font-size:12px;opacity:.75;font-variant-numeric:tabular-nums}
+.seq-next{padding:4px 10px;border-radius:8px;font-size:12px;font-weight:700;border:1px solid var(--acc);background:transparent;color:var(--acc)}
+.seq-next:hover{background:var(--acc);color:#fff}
+.seq-prog{height:4px;border-radius:999px;background:rgba(128,128,128,.22);overflow:hidden;margin-top:8px}
+.seq-fill{height:100%;width:0%;background:var(--acc);transition:width .15s linear}
 </style>
 </head>
 <body data-design="a">
@@ -394,6 +410,7 @@ body[data-design="c"] #mclose{color:#8a8172}
 
 <div id="modal" hidden><div class="mbox"><button id="mclose" aria-label="关闭">✕</button><div id="mbody"></div></div></div>
 <div id="toast"></div>
-<script src="app.js?v=20" defer></script>
+<div id="cfTurnstile" style="position:fixed;bottom:0;right:0;z-index:1;"></div>
+<script src="app.js?v=21" defer></script>
 </body>
 </html>
