@@ -64,6 +64,34 @@ let fCount = ls("so_cnt") || "10";
 let CATALOGS = {}, ITEMS_BY_ID = {}, TRIVIA = {};
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
 let votesMap = {}, dmChampion = null, curRankTab = "save";
+
+function parseBattleParam() {
+  try {
+    const raw = new URLSearchParams(location.search).get("b");
+    if (!raw) return null;
+    const parts = raw.split(".");
+    const cat = parts[0], era = parts[1] || "all", cnt = parts[2] || "10";
+    const hasSeed = parts.length >= 5;
+    const seed = hasSeed ? Number(parts[3]) : null;
+    const pairsStr = hasSeed ? parts[4] : parts[3];
+    if (!cat || !pairsStr) return null;
+    const picks = {};
+    pairsStr.split(",").forEach(seg => {
+      const [y, id] = seg.split(":");
+      if (y && id) picks[y] = id;
+    });
+    return Object.keys(picks).length ? { cat, era, cnt, seed, picks } : null;
+  } catch { return null; }
+}
+let FRIEND_BATTLE = parseBattleParam();
+
+function buildBattleUrl() {
+  const list = pickList();
+  const pairs = list.map(p => `${p.y}:${p.s.id}`).join(",");
+  const base = location.origin + location.pathname;
+  return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.${fCount}.${S.seed || 0}.${pairs}`)}`;
+}
+
 let au = new Audio(), playingEl = null, juke = false, jukeTimer = null, _sb = null;
 au.muted = muted; au.onended = () => stopAudio();
 
@@ -196,10 +224,22 @@ function showTriviaFor(it, year, scrollIntoView = false) {
   if (!it) { box.hidden = true; return; }
   box.hidden = false;
 
+  let battleHtml = "";
+  if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && FRIEND_BATTLE.picks[year]) {
+    const fid = FRIEND_BATTLE.picks[year];
+    const fItem = ITEMS_BY_ID[fid];
+    if (fItem) {
+      const same = fid === it.id;
+      battleHtml = `<div style="margin-bottom:8px;padding:8px 10px;border-radius:8px;background:${same ? "rgba(16,185,129,.16)" : "rgba(244,63,94,.16)"};font-weight:700;font-size:13px;">
+        ${same ? `🤝 ${L("默契！好友在这一年也救下了")}《${itemTitle(fItem)}》` : `💥 ${L("分歧！好友在这一年选的是")}《${itemTitle(fItem)}》`}
+      </div>`;
+    }
+  }
+
   if (TRIVIA[it.id]) {
-    box.innerHTML = `<div class="tb-head">💡 ${L("作品冷知识")} · 《${itemTitle(it)}》</div><div>${L(TRIVIA[it.id])}</div>`;
+    box.innerHTML = `${battleHtml}<div class="tb-head">💡 ${L("作品冷知识")} · 《${itemTitle(it)}》</div><div>${L(TRIVIA[it.id])}</div>`;
   } else {
-    box.innerHTML = `<div class="tb-head">💡 《${itemTitle(it)}》(${year})</div><div style="opacity:.8">${itemCreator(it) ? `${L("主创/演唱")}：${itemCreator(it)} · ` : ""}${L("经典代表作之一")}</div>`;
+    box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${itemTitle(it)}》(${year})</div><div style="opacity:.8">${itemCreator(it) ? `${L("主创/演唱")}：${itemCreator(it)} · ` : ""}${L("经典代表作之一")}</div>`;
   }
   if (scrollIntoView) {
     setTimeout(() => box.scrollIntoView({ behavior: "smooth", block: "nearest" }), 80);
@@ -694,6 +734,41 @@ async function renderResult() {
   $("dmBtn").textContent = L("⚔️ 死斗模式");
   $("dmBtn").disabled = list.length < 2;
   $("againBtn").textContent = L("🔄 重新挑战");
+  let bBtn = $("battleLinkBtn");
+  if (!bBtn) {
+    bBtn = document.createElement("button");
+    bBtn.id = "battleLinkBtn"; bBtn.className = "btn";
+    $("shareBtn").insertAdjacentElement("afterend", bBtn);
+  }
+  bBtn.textContent = "⚔️ " + L("发起好友 Battle 链接");
+  bBtn.onclick = () => {
+    if (!list.length) { toast(L("请先至少选 1 年再发起挑战")); return; }
+    copyText(`【${L("只能留一个")} · 1980–2026】${L("我刚选完我的华语经典，敢来测测我们的品味默契度吗？")}\n${buildBattleUrl()}`);
+  };
+
+  if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && list.length) {
+    let matched = 0, compared = 0;
+    list.forEach(p => {
+      if (FRIEND_BATTLE.picks[p.y]) {
+        compared++;
+        if (FRIEND_BATTLE.picks[p.y] === p.s.id) matched++;
+      }
+    });
+    if (compared > 0) {
+      const rate = Math.round((matched / compared) * 100);
+      const verdict = rate >= 70 ? "灵魂知己！品味几乎一模一样" : (rate >= 40 ? "君子和而不同 · 偶尔也会拌嘴" : "平行宇宙损友 · 审美完全相反！");
+      const bCard = document.createElement("div");
+      bCard.style.cssText = "margin:0 0 16px;padding:14px 16px;border-radius:14px;border:2px solid var(--acc2);background:rgba(244,63,94,.08);";
+      bCard.innerHTML = `
+        <div style="font-size:12px;opacity:.75;">⚔️ ${L("好友隔空 Battle 战果")}</div>
+        <div style="font-size:20px;font-weight:900;color:var(--acc2);margin:4px 0;">${L("默契度")} ${rate}% (${matched}/${compared} ${L("年一致")})</div>
+        <div style="font-size:13.5px;margin-bottom:8px;">${L(verdict)}</div>
+        <button class="btn" id="copyBattleResBtn" style="padding:7px 12px;font-size:12.5px;">📋 ${L("复制战果回复好友")}</button>
+      `;
+      $("picks").prepend(bCard);
+      $("copyBattleResBtn").onclick = () => copyText(`【${L("只能留一个")} Battle 战报】我和你的品味默契度是 ${rate}%（${matched}/${compared} 年一致）——${L(verdict)}！`);
+    }
+  }
 }
 
 let dmTotal = 0;
@@ -998,25 +1073,93 @@ $("muteBtn").onclick = () => {
   renderNav();
 };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
-document.addEventListener("keydown", e => { if (e.key === "Escape") closeModal(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closeModal(); return; }
+  if (!$("modal").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+
+  if (view === "play") {
+    const cards = [...$("grid").children];
+    if (e.key >= "1" && e.key <= "9") {
+      const idx = Number(e.key) - 1;
+      if (cards[idx]) cards[idx].click();
+    } else if (e.key === "0") {
+      if (cards[9]) cards[9].click();
+    } else if (e.key === "Enter") {
+      if (!$("saveBtn").disabled) $("saveBtn").click();
+    } else if (e.key === " " && curCat === "music") {
+      e.preventDefault();
+      if (sel != null && cards[sel]) {
+        const it = ROUNDS[S.round]?.items[sel];
+        if (it) { if (playingEl === cards[sel]) stopAudio(); else playSong(cards[sel], it); }
+      }
+    } else if (e.key === "ArrowLeft") {
+      if (S.round > 0) { pausedAfterVote = false; S.round--; persist(); sel = null; stopAudio(); render(false); }
+    } else if (e.key === "ArrowRight") {
+      if (S.round + 1 < ROUNDS.length) { pausedAfterVote = false; S.round++; persist(); sel = null; stopAudio(); render(false); }
+    }
+  } else if (view === "dm") {
+    const cards = [...$("dmGrid").children];
+    if (e.key === "1" || e.key === "ArrowLeft") { if (cards[0]) cards[0].click(); }
+    else if (e.key === "2" || e.key === "ArrowRight") { if (cards[1]) cards[1].click(); }
+  }
+});
+
+function openBattleIntroModal() {
+  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+  const sampleYears = Object.keys(FRIEND_BATTLE.picks).sort().slice(0, 3);
+  const teaser = sampleYears.map(y => {
+    const it = ITEMS_BY_ID[FRIEND_BATTLE.picks[y]];
+    return it ? `<li>${y}：《${itemTitle(it)}》</li>` : "";
+  }).join("");
+
+  openModal(`
+    <h3>⚔️ ${L("好友向你发起了品味 Battle！")}</h3>
+    <div class="note">${L("挑战赛道")}：<b>${uiLang === "tw" ? catMeta.tc : catMeta.sc}</b> · ${Object.keys(FRIEND_BATTLE.picks).length} ${L("个年份已就位")}</div>
+    <ul style="margin:10px 0 14px 18px;font-size:13.5px;line-height:1.8;">${teaser}</ul>
+    <div class="controls" style="justify-content:flex-end;margin-bottom:0;">
+      <button class="btn" id="btKeepBtn">${L("保留我现有进度对比")}</button>
+      <button class="btn main" id="btFreshBtn">${L("全新开局接招")} ➡️</button>
+    </div>
+  `);
+  $("btKeepBtn").onclick = () => closeModal();
+  $("btFreshBtn").onclick = () => {
+    pausedAfterVote = false;
+    S = { round: 0, picks: {}, seed: FRIEND_BATTLE.seed || Math.floor(Math.random() * 100000) };
+    persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null;
+    closeModal(); view = "play"; render(false);
+  };
+}
 
 (async () => {
   try {
-    const tr = await fetch("./data/trivia.json?v=11", { cache: "no-store" });
+    const tr = await fetch("./data/trivia.json?v=14", { cache: "no-store" });
     if (tr.ok) TRIVIA = await tr.json();
   } catch {}
   for (const c of CATS) {
     try {
-      const r = await fetch(`./data/${c.id}.json?v=11`, { cache: "no-store" });
+      const r = await fetch(`./data/${c.id}.json?v=14`, { cache: "no-store" });
       if (r.ok) {
         CATALOGS[c.id] = await r.json();
         Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
       }
     } catch {}
   }
+
+  if (FRIEND_BATTLE) {
+    curCat = FRIEND_BATTLE.cat; fEra = FRIEND_BATTLE.era; fCount = FRIEND_BATTLE.cnt;
+    fRegion = "all"; fGenre = "all";
+  }
+
   S = loadState();
+  if (FRIEND_BATTLE?.seed) S.seed = FRIEND_BATTLE.seed;
   ROUNDS = buildRounds(S.seed, S.picks);
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
-  if (!ls("so_welcomed_v2")) { ls("so_welcomed_v2", "1"); openWelcomeModal(); }
+
+  if (FRIEND_BATTLE) {
+    openBattleIntroModal();
+  } else if (!ls("so_welcomed_v2")) {
+    ls("so_welcomed_v2", "1");
+    openWelcomeModal();
+  }
 })();
