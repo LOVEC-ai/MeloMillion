@@ -102,7 +102,7 @@
     {
       "id": "t1980_10",
       "sc": "战国风云",
-      "tc": "戰國風雲",
+      "tc": "风云战国",
       "creator": "台湾台视",
       "region": "TW",
       "genre": "costume",
@@ -203,7 +203,7 @@
     {
       "id": "t1981_9",
       "sc": "敌营十八年",
-      "tc": "敵營十八年",
+      "tc": "敌营十八年",
       "creator": "张连文",
       "region": "CN",
       "genre": "crime",
@@ -304,7 +304,7 @@
     {
       "id": "t1982_8",
       "sc": "蹉跎岁月",
-      "tc": "蹉跎歲月",
+      "tc": "蹉跎岁月",
       "creator": "郭旭新 / 肖雄",
       "region": "CN",
       "genre": "family",
@@ -315,7 +315,7 @@
     {
       "id": "t1982_9",
       "sc": "水浒",
-      "tc": "水滸",
+      "tc": "水浒",
       "creator": "祝延平",
       "region": "CN",
       "genre": "costume",
@@ -528,7 +528,7 @@
     {
       "id": "t1984_8",
       "sc": "一剪梅",
-      "tc": "A Spray of Plum Blossoms",
+      "tc": "一剪梅",
       "creator": "寇世勋 / 沈海蓉",
       "region": "TW",
       "genre": "modern",
@@ -539,7 +539,7 @@
     {
       "id": "t1984_9",
       "sc": "神雕侠侣",
-      "tc": "神鵰俠侶",
+      "tc": "神雕侠侣",
       "creator": "孟飞 / 潘迎紫",
       "region": "TW",
       "genre": "costume",
@@ -640,7 +640,7 @@
     {
       "id": "t1985_8",
       "sc": "诸葛亮",
-      "tc": "諸葛亮",
+      "tc": "诸葛亮",
       "creator": "李法曾",
       "region": "CN",
       "genre": "costume",
@@ -662,7 +662,7 @@
     {
       "id": "t1985_10",
       "sc": "楚留香新传",
-      "tc": "楚留香新傳",
+      "tc": "楚留香新传",
       "creator": "郑少秋 / 米雪",
       "region": "TW",
       "genre": "costume",
@@ -741,7 +741,7 @@
     {
       "id": "t1986_7",
       "sc": "几度夕阳红",
-      "tc": "幾度夕陽紅",
+      "tc": "几度夕阳红",
       "creator": "秦汉 / 刘雪华",
       "region": "TW",
       "genre": "modern",
@@ -763,18 +763,18 @@
     {
       "id": "t1986_9",
       "sc": "新星",
-      "tc": "超新星フラッシュマン",
+      "tc": "新星",
       "creator": "周里京",
       "region": "CN",
       "genre": "modern",
-      "poster": "https://image.tmdb.org/t/p/w500/dinylNB08c4dirxN9OqHa3kHY9s.jpg",
+      "poster": "https://image.tmdb.org/t/p/w500/zBxWbYRc1Ga6g4Ulj3KCmUpmjGM.jpg",
       "previewUrl": "",
       "trailerKey": ""
     },
     {
       "id": "t1986_10",
       "sc": "寻找回来的世界",
-      "tc": "尋找回來的世界",
+      "tc": "寻找回来的世界",
       "creator": "许亚军 / 宋丹丹",
       "region": "CN",
       "genre": "family",
@@ -798,7 +798,7 @@
     {
       "id": "t1987_2",
       "sc": "乌龙山剿匪记",
-      "tc": "烏龍山剿匪記",
+      "tc": "乌龙山剿匪记",
       "creator": "陈家徒 / 申军谊",
       "region": "CN",
       "genre": "crime",
@@ -954,7 +954,7 @@
     {
       "id": "t1988_6",
       "sc": "聊斋",
-      "tc": "聊齋",
+      "tc": "聊斋",
       "creator": "央视88版",
       "region": "CN",
       "genre": "costume",
@@ -987,7 +987,7 @@
     {
       "id": "t1988_9",
       "sc": "京华烟云",
-      "tc": "京華煙雲",
+      "tc": "京华烟云",
       "creator": "赵雅芝 / 欧阳龙",
       "region": "TW",
       "genre": "family",
@@ -1077,7 +1077,7 @@
     {
       "id": "t1989_7",
       "sc": "篱笆·女人和狗",
-      "tc": "籬笆·女人和狗",
+      "tc": "篱笆·女人和狗",
       "creator": "田成仁 / 吴玉华",
       "region": "CN",
       "genre": "family",
@@ -1088,7 +1088,7 @@
     {
       "id": "t1989_8",
       "sc": "公关小姐",
-      "tc": "公關小姐",
+      "tc": "公关小姐",
       "creator": "萨仁高娃",
       "region": "CN",
       "genre": "modern",
@@ -1145,7 +1145,7 @@
     {
       "id": "t1990_3",
       "sc": "围城",
-      "tc": "圍城",
+      "tc": "围城",
       "creator": "陈道明 / 葛优",
       "region": "CN",
       "genre": "family",
@@ -1156,7 +1156,7 @@
     {
       "id": "t1990_4",
       "sc": "十六岁的花季",
-      "tc": "十六歲的花季",
+      "tc": "十六岁的花季",
       "creator": "吉雪萍 / 杨晓宁",
       "region": "CN",
       "genre": "modern",
@@ -1222,7 +1222,7 @@
     {
       "id": "t1990_10",
       "sc": "浴火凤凰",
-      "tc": "浴火鳳凰",
+      "tc": "浴火凤凰",
       "creator": "潘迎紫 / 苗侨伟",
       "region": "TW",
       "genre": "costume",
@@ -1334,7 +1334,7 @@
     {
       "id": "t1991_10",
       "sc": "外来妹",
-      "tc": "外來妹",
+      "tc": "外来妹",
       "creator": "陈小艺 / 汤镇宗",
       "region": "CN",
       "genre": "modern",
@@ -1413,7 +1413,7 @@
     {
       "id": "t1992_7",
       "sc": "编辑部的故事",
-      "tc": "編輯部的故事",
+      "tc": "编辑部的故事",
       "creator": "葛优 / 吕丽萍",
       "region": "CN",
       "genre": "family",
@@ -1424,7 +1424,7 @@
     {
       "id": "t1992_8",
       "sc": "皇城根儿",
-      "tc": "皇城根兒",
+      "tc": "皇城根儿",
       "creator": "王志文 / 许晴",
       "region": "CN",
       "genre": "family",
@@ -1470,7 +1470,7 @@
     {
       "id": "t1993_2",
       "sc": "北京人在纽约",
-      "tc": "北京人在紐約",
+      "tc": "北京人在纽约",
       "creator": "姜文 / 王姬",
       "region": "CN",
       "genre": "modern",
@@ -1481,7 +1481,7 @@
     {
       "id": "t1993_3",
       "sc": "我爱我家",
-      "tc": "我愛我家",
+      "tc": "我爱我家",
       "creator": "宋丹丹 / 梁天",
       "region": "CN",
       "genre": "family",
@@ -1503,7 +1503,7 @@
     {
       "id": "t1993_5",
       "sc": "情满珠江",
-      "tc": "情滿珠江",
+      "tc": "情满珠江",
       "creator": "巍子 / 左翎",
       "region": "CN",
       "genre": "modern",
@@ -1582,7 +1582,7 @@
     {
       "id": "t1994_2",
       "sc": "过把瘾",
-      "tc": "過把癮",
+      "tc": "过把瘾",
       "creator": "王志文 / 江珊",
       "region": "CN",
       "genre": "modern",
@@ -1604,7 +1604,7 @@
     {
       "id": "t1994_4",
       "sc": "孽债",
-      "tc": "孽債",
+      "tc": "孽债",
       "creator": "上海电视台",
       "region": "CN",
       "genre": "family",
@@ -1659,7 +1659,7 @@
     {
       "id": "t1994_9",
       "sc": "七侠五义",
-      "tc": "七俠五義",
+      "tc": "新七俠五義",
       "creator": "焦恩俊 / 孙兴",
       "region": "TW",
       "genre": "costume",
@@ -1760,7 +1760,7 @@
     {
       "id": "t1995_8",
       "sc": "苍天在上",
-      "tc": "蒼天在上",
+      "tc": "苍天在上",
       "creator": "李鸣 / 肖雄",
       "region": "CN",
       "genre": "crime",
@@ -1872,7 +1872,7 @@
     {
       "id": "t1996_8",
       "sc": "儿女情长",
-      "tc": "兒女情長",
+      "tc": "儿女情长",
       "creator": "奚美娟 / 任泉",
       "region": "CN",
       "genre": "family",
@@ -1973,7 +1973,7 @@
     {
       "id": "t1997_7",
       "sc": "康熙微服私访记",
-      "tc": "康熙微服私訪記",
+      "tc": "康熙微服私访记",
       "creator": "张国立 / 邓婕",
       "region": "CN",
       "genre": "costume",
@@ -2107,7 +2107,7 @@
     {
       "id": "t1998_9",
       "sc": "神雕侠侣",
-      "tc": "神鵰俠侶",
+      "tc": "神雕侠侣",
       "creator": "任贤齐 / 吴倩莲",
       "region": "TW",
       "genre": "costume",
@@ -2118,7 +2118,7 @@
     {
       "id": "t1998_10",
       "sc": "苍天有泪",
-      "tc": "蒼天有淚",
+      "tc": "苍天有泪",
       "creator": "蒋勤勤 / 焦恩俊",
       "region": "TW",
       "genre": "modern",
@@ -2142,13 +2142,13 @@
     {
       "id": "t1999_2",
       "sc": "还珠格格第二部",
-      "tc": "還珠格格第二部",
+      "tc": "還珠格格",
       "creator": "赵薇 / 苏有朋",
       "region": "CN",
       "genre": "costume",
-      "poster": "",
+      "poster": "https://image.tmdb.org/t/p/w500/bmZHyAqZ2kUaWYRuQLAch3Q8DGl.jpg",
       "previewUrl": "",
-      "trailerKey": ""
+      "trailerKey": "nvhe8a2dEh8"
     },
     {
       "id": "t1999_3",
@@ -2219,7 +2219,7 @@
     {
       "id": "t1999_9",
       "sc": "纵横四海",
-      "tc": "縱橫四海",
+      "tc": "纵横四海",
       "creator": "陶大宇 / 谭耀文",
       "region": "HK",
       "genre": "modern",
@@ -2243,7 +2243,7 @@
     {
       "id": "t2000_1",
       "sc": "大明宫词",
-      "tc": "大明宮詞",
+      "tc": "大明宫词",
       "creator": "陈红 / 周迅",
       "region": "CN",
       "genre": "costume",
@@ -2276,7 +2276,7 @@
     {
       "id": "t2000_4",
       "sc": "西游记续集",
-      "tc": "西遊記續集",
+      "tc": "西游记续集",
       "creator": "六小龄童 / 迟重瑞",
       "region": "CN",
       "genre": "costume",
@@ -2320,7 +2320,7 @@
     {
       "id": "t2000_8",
       "sc": "我和僵尸有个约会II",
-      "tc": "我和殭屍有個約會II",
+      "tc": "我和殭屍有個約會3：永恆國度",
       "creator": "万绮雯 / 尹天照",
       "region": "HK",
       "genre": "crime",
@@ -2432,7 +2432,7 @@
     {
       "id": "t2001_8",
       "sc": "重案六组",
-      "tc": "重案六組",
+      "tc": "重案六组",
       "creator": "李成儒 / 王茜",
       "region": "CN",
       "genre": "crime",
@@ -2478,7 +2478,7 @@
     {
       "id": "t2002_2",
       "sc": "风云雄霸天下",
-      "tc": "風雲雄霸天下",
+      "tc": "風雲：雄霸天下",
       "creator": "赵文卓 / 何润东",
       "region": "TW",
       "genre": "costume",
@@ -2555,7 +2555,7 @@
     {
       "id": "t2002_9",
       "sc": "乌龙闯情关",
-      "tc": "烏龍闖情關",
+      "tc": "乌龙闯情关",
       "creator": "孙耀威 / 曹颖",
       "region": "CN",
       "genre": "costume",
@@ -2612,7 +2612,7 @@
     {
       "id": "t2003_4",
       "sc": "粉红女郎",
-      "tc": "粉紅女郎",
+      "tc": "粉红女郎",
       "creator": "陈好 / 刘若英",
       "region": "CN",
       "genre": "modern",
@@ -2667,7 +2667,7 @@
     {
       "id": "t2003_9",
       "sc": "第8号当铺",
-      "tc": "第8號當鋪",
+      "tc": "第8號當舖",
       "creator": "杜德伟 / 天心",
       "region": "TW",
       "genre": "crime",
@@ -2735,7 +2735,7 @@
     {
       "id": "t2004_5",
       "sc": "历史的天空",
-      "tc": "歷史的天空",
+      "tc": "历史的天空",
       "creator": "张丰毅 / 李雪健",
       "region": "CN",
       "genre": "crime",
@@ -2880,7 +2880,7 @@
     {
       "id": "t2005_8",
       "sc": "恶魔在身边",
-      "tc": "惡魔在身邊",
+      "tc": "恶魔在身边",
       "creator": "贺军翔 / 杨丞琳",
       "region": "TW",
       "genre": "modern",
@@ -2926,7 +2926,7 @@
     {
       "id": "t2006_2",
       "sc": "士兵突击",
-      "tc": "士兵突擊",
+      "tc": "士兵突击",
       "creator": "王宝强 / 段奕宏",
       "region": "CN",
       "genre": "crime",
@@ -2970,7 +2970,7 @@
     {
       "id": "t2006_6",
       "sc": "新结婚时代",
-      "tc": "新結婚時代",
+      "tc": "新结婚时代",
       "creator": "刘若英 / 郭晓冬",
       "region": "CN",
       "genre": "family",
@@ -3027,7 +3027,7 @@
     {
       "id": "t2007_1",
       "sc": "奋斗",
-      "tc": "奮鬥",
+      "tc": "奋斗",
       "creator": "佟大为 / 马伊琍",
       "region": "CN",
       "genre": "modern",
@@ -3060,7 +3060,7 @@
     {
       "id": "t2007_4",
       "sc": "恰同学少年",
-      "tc": "恰同學少年",
+      "tc": "恰同学少年",
       "creator": "谷智鑫",
       "region": "CN",
       "genre": "family",
@@ -3126,7 +3126,7 @@
     {
       "id": "t2007_10",
       "sc": "恶作剧2吻",
-      "tc": "惡作劇2吻",
+      "tc": "恶作剧2吻",
       "creator": "郑元畅 / 林依晨",
       "region": "TW",
       "genre": "modern",
@@ -3172,7 +3172,7 @@
     {
       "id": "t2008_4",
       "sc": "射雕英雄传",
-      "tc": "射鵰英雄傳",
+      "tc": "射雕英雄傳",
       "creator": "胡歌 / 林依晨",
       "region": "CN",
       "genre": "costume",
@@ -3194,7 +3194,7 @@
     {
       "id": "t2008_6",
       "sc": "篮球火",
-      "tc": "籃球火",
+      "tc": "篮球火",
       "creator": "言承旭 / 罗志祥",
       "region": "TW",
       "genre": "modern",
@@ -3216,13 +3216,13 @@
     {
       "id": "t2008_8",
       "sc": "溏心风暴之家好月圆",
-      "tc": "溏心風暴之家好月圓",
+      "tc": "溏心風暴",
       "creator": "夏雨 / 米雪",
       "region": "HK",
       "genre": "family",
-      "poster": "",
+      "poster": "https://image.tmdb.org/t/p/w500/kSJC9C3YaNPBdF48iqzldbkZMyc.jpg",
       "previewUrl": "",
-      "trailerKey": ""
+      "trailerKey": "liZoREt4tr0"
     },
     {
       "id": "t2008_9",
@@ -3238,7 +3238,7 @@
     {
       "id": "t2008_10",
       "sc": "法证先锋II",
-      "tc": "法證先鋒II",
+      "tc": "法證先鋒",
       "creator": "欧阳震华 / 佘诗曼",
       "region": "HK",
       "genre": "crime",
@@ -3251,7 +3251,7 @@
     {
       "id": "t2009_1",
       "sc": "潜伏",
-      "tc": "潛伏",
+      "tc": "潜伏",
       "creator": "孙红雷 / 姚晨",
       "region": "CN",
       "genre": "crime",
@@ -3306,7 +3306,7 @@
     {
       "id": "t2009_6",
       "sc": "一起来看流星雨",
-      "tc": "一起來看流星雨",
+      "tc": "一起来看流星雨",
       "creator": "张翰 / 俞灏明",
       "region": "CN",
       "genre": "modern",
@@ -3407,7 +3407,7 @@
     {
       "id": "t2010_5",
       "sc": "婚姻保卫战",
-      "tc": "婚姻保衛戰",
+      "tc": "婚姻保卫战",
       "creator": "佟大为 / 马伊琍",
       "region": "CN",
       "genre": "family",
@@ -3519,7 +3519,7 @@
     {
       "id": "t2011_5",
       "sc": "裸婚时代",
-      "tc": "裸婚時代",
+      "tc": "裸婚时代",
       "creator": "文章 / 姚笛",
       "region": "CN",
       "genre": "family",
@@ -3587,7 +3587,7 @@
     {
       "id": "t2012_1",
       "sc": "爱情公寓3",
-      "tc": "愛情公寓3",
+      "tc": "愛情公寓",
       "creator": "娄艺潇 / 陈赫",
       "region": "CN",
       "genre": "family",
@@ -3609,7 +3609,7 @@
     {
       "id": "t2012_3",
       "sc": "悬崖",
-      "tc": "懸崖",
+      "tc": "悬崖",
       "creator": "张嘉译 / 宋佳",
       "region": "CN",
       "genre": "crime",
@@ -3642,7 +3642,7 @@
     {
       "id": "t2012_6",
       "sc": "心术",
-      "tc": "心術",
+      "tc": "心术",
       "creator": "吴秀波 / 海清",
       "region": "CN",
       "genre": "modern",
@@ -3743,7 +3743,7 @@
     {
       "id": "t2013_5",
       "sc": "大秦帝国之纵横",
-      "tc": "大秦帝國之縱橫",
+      "tc": "大秦帝国之纵横",
       "creator": "富大龙 / 宁静",
       "region": "CN",
       "genre": "costume",
@@ -4035,7 +4035,7 @@
     {
       "id": "t2016_1",
       "sc": "余罪",
-      "tc": "餘罪",
+      "tc": "余罪",
       "creator": "张一山 / 吴优",
       "region": "CN",
       "genre": "crime",
@@ -4090,7 +4090,7 @@
     {
       "id": "t2016_6",
       "sc": "小别离",
-      "tc": "小別離",
+      "tc": "小别离",
       "creator": "黄磊 / 海清",
       "region": "CN",
       "genre": "family",
@@ -4123,7 +4123,7 @@
     {
       "id": "t2016_9",
       "sc": "玛嘉烈与大卫系列 绿豆",
-      "tc": "瑪嘉烈與大衛系列 綠豆",
+      "tc": "玛嘉烈与大卫系列 绿豆",
       "creator": "林保怡 / 周家怡",
       "region": "HK",
       "genre": "modern",
@@ -4180,7 +4180,7 @@
     {
       "id": "t2017_4",
       "sc": "大军师司马懿之军师联盟",
-      "tc": "大軍師司馬懿之軍師聯盟",
+      "tc": "大軍師司馬懿",
       "creator": "吴秀波 / 刘涛",
       "region": "CN",
       "genre": "costume",
@@ -4246,7 +4246,7 @@
     {
       "id": "t2017_10",
       "sc": "花甲男孩转大人",
-      "tc": "花甲男孩轉大人",
+      "tc": "植劇場 - 花甲男孩轉大人",
       "creator": "卢广仲 / 蔡振南",
       "region": "TW",
       "genre": "family",
@@ -4270,7 +4270,7 @@
     {
       "id": "t2018_2",
       "sc": "知否知否应是绿肥红瘦",
-      "tc": "知否？知否？應是綠肥紅瘦",
+      "tc": "知否知否應是綠肥紅瘦",
       "creator": "赵丽颖 / 冯绍峰",
       "region": "CN",
       "genre": "costume",
@@ -4303,7 +4303,7 @@
     {
       "id": "t2018_5",
       "sc": "镇魂",
-      "tc": "鎮魂",
+      "tc": "镇魂",
       "creator": "白宇 / 朱一龙",
       "region": "CN",
       "genre": "crime",
@@ -4516,7 +4516,7 @@
     {
       "id": "t2020_4",
       "sc": "装台",
-      "tc": "裝台",
+      "tc": "装台",
       "creator": "张嘉益 / 闫妮",
       "region": "CN",
       "genre": "family",
@@ -4595,7 +4595,7 @@
     {
       "id": "t2021_1",
       "sc": "觉醒年代",
-      "tc": "覺醒年代",
+      "tc": "觉醒年代",
       "creator": "于和伟 / 张桐",
       "region": "CN",
       "genre": "costume",
@@ -4628,7 +4628,7 @@
     {
       "id": "t2021_4",
       "sc": "功勋",
-      "tc": "功勳",
+      "tc": "功勋",
       "creator": "雷佳音 / 周迅",
       "region": "CN",
       "genre": "family",
@@ -4672,7 +4672,7 @@
     {
       "id": "t2021_8",
       "sc": "俗女养成记2",
-      "tc": "俗女養成記2",
+      "tc": "俗女養成記",
       "creator": "谢盈萱",
       "region": "TW",
       "genre": "family",
@@ -4931,7 +4931,7 @@
     {
       "id": "t2024_1",
       "sc": "庆余年第二季",
-      "tc": "慶餘年第二季",
+      "tc": "庆余年第二季",
       "creator": "张若昀 / 李沁",
       "region": "CN",
       "genre": "costume",
@@ -5098,7 +5098,7 @@
     {
       "id": "t2025_6",
       "sc": "唐朝诡事录之长安",
-      "tc": "唐朝詭事錄之長安",
+      "tc": "唐朝诡事录之长安",
       "creator": "杨旭文 / 杨志刚",
       "region": "CN",
       "genre": "crime",
@@ -5120,13 +5120,13 @@
     {
       "id": "t2025_8",
       "sc": "新闻女王2",
-      "tc": "新聞女王2",
+      "tc": "新聞女王",
       "creator": "佘诗曼 / 黄宗泽",
       "region": "HK",
       "genre": "modern",
       "poster": "https://image.tmdb.org/t/p/w500/arFTwEo6N56uYTyvDeGIeelpGkM.jpg",
       "previewUrl": "",
-      "trailerKey": ""
+      "trailerKey": "PeaTJ-z2phE"
     },
     {
       "id": "t2025_9",
@@ -5177,7 +5177,7 @@
     {
       "id": "t2026_3",
       "sc": "伟大的长征",
-      "tc": "偉大的長征",
+      "tc": "伟大的长征",
       "creator": "于和伟 / 王劲松",
       "region": "CN",
       "genre": "costume",
@@ -5254,7 +5254,7 @@
     {
       "id": "t2026_10",
       "sc": "欠你的那场婚礼",
-      "tc": "欠你的那場婚禮",
+      "tc": "欠妳的那場婚禮",
       "creator": "张孝全 / 苏慧伦",
       "region": "TW",
       "genre": "modern",
