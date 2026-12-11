@@ -1,3 +1,6 @@
+/* =========================================================
+   请把你的 Supabase 信息填回下面两行引号中：
+========================================================= */
 const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
 const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
 
@@ -57,13 +60,15 @@ function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); l
 let design = ls("so_design") || "a"; if (!THEMES[design]) design = "a";
 let uiLang = ls("so_lang") || "cn", conv = null;
 let muted = ls("so_mute") === "1";
-let curCat = ls("so_cat") || "music";
+let curCat = ls("so_cat") || "music"; if (!CATS.some(c => c.id === curCat)) curCat = "music";
 let fRegion = "all", fGenre = "all";
-let fEra = ls("so_era") || "all";
+let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "all";
 let fCount = ls("so_cnt") || "10";
 let CATALOGS = {}, ITEMS_BY_ID = {}, TRIVIA = {};
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
-let votesMap = {}, dmChampion = null, curRankTab = "save";
+let votesMap = {}, dmChampion = null, curRankTab = "save", dmTotal = 0;
+let au = new Audio(), playingEl = null, juke = false, jukeTimer = null, _sb = null;
+au.muted = muted; au.onended = () => stopAudio();
 
 function parseBattleParam() {
   try {
@@ -91,9 +96,6 @@ function buildBattleUrl() {
   const base = location.origin + location.pathname;
   return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.${fCount}.${S.seed || 0}.${pairs}`)}`;
 }
-
-let au = new Audio(), playingEl = null, juke = false, jukeTimer = null, _sb = null;
-au.muted = muted; au.onended = () => stopAudio();
 
 function L(s) {
   if (!s) return "";
@@ -267,13 +269,28 @@ async function playSong(el, it) {
   };
   if (it.previewUrl) return start(it.previewUrl);
   if (btn) btn.textContent = "…";
-  try {
-    const q = encodeURIComponent(`${it.sc} ${(it.creator || "").split("/")[0].trim()}`);
-    const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=TW&entity=song&limit=3`);
-    const json = await res.json();
-    const hit = json.results?.find(r => r.previewUrl);
-    if (hit) { it.previewUrl = hit.previewUrl; return start(hit.previewUrl); }
-  } catch {}
+
+  const artist = (it.creator || "").split("/")[0].trim();
+  const countries = it.region === "HK" ? ["HK", "TW", "US"] : ["TW", "HK", "US"];
+  for (const country of countries) {
+    try {
+      const q = encodeURIComponent(artist === "群星" ? it.sc : `${it.sc} ${artist}`);
+      const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=${country}&entity=song&limit=5`);
+      if (!res.ok) continue;
+      const json = await res.json();
+      const hit = json.results?.find(r => r.previewUrl);
+      if (hit) {
+        it.previewUrl = hit.previewUrl;
+        if (!it.poster && hit.artworkUrl100) {
+          it.poster = hit.artworkUrl100.replace("100x100", "600x600");
+          const img = el.querySelector(".art"), cov = el.querySelector(".cover"), rart = el.querySelector(".rart");
+          if (img && cov) { img.onload = () => { img.classList.add("loaded"); cov.classList.add("hasart"); }; img.src = it.poster; }
+          if (rart) { rart.src = it.poster; rart.classList.add("loaded"); }
+        }
+        return start(hit.previewUrl);
+      }
+    } catch {}
+  }
   if (btn) btn.textContent = "▶";
   toast(L("未找到官方试听"));
 }
@@ -467,6 +484,7 @@ function switchChannel() {
   pausedAfterVote = false;
   S = loadState();
   ROUNDS = buildRounds(S.seed, S.picks);
+  if (S.round < 0) S.round = 0;
   sel = null; stopAudio(); juke = false;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
@@ -592,7 +610,7 @@ function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
   $("htDmBtn").onclick = () => {
     if (decadePicks.length < 2) return;
     stopAudio(); closeModal();
-    pool = [...decadePicks];
+    pool = [...decadePicks]; dmTotal = pool.length;
     view = "dm"; render(false);
   };
 }
@@ -617,17 +635,18 @@ function advanceRound() {
 
 async function doSave() {
   const r = ROUNDS[S.round];
+  if (!r) return;
   const oldIdx = getPickedIndex(r);
   if (pausedAfterVote && sel === oldIdx) {
     advanceRound();
     return;
   }
-  if (saving) return;
+  if (saving || sel == null) return;
   const chosen = sel, item = r.items[chosen];
   const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
   saving = true; upd();
   $("grid").children[chosen].classList.add("saved");
-    playSfx("confirm");
+  playSfx("confirm");
   if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
 
   await sendVote(curCat, r.y, item, oldItemId, false);
@@ -734,6 +753,22 @@ async function renderResult() {
   $("dmBtn").textContent = L("⚔️ 死斗模式");
   $("dmBtn").disabled = list.length < 2;
   $("againBtn").textContent = L("🔄 重新挑战");
+
+  let backToPlayBtn = $("backToPlayBtn");
+  if (!backToPlayBtn) {
+    backToPlayBtn = document.createElement("button");
+    backToPlayBtn.id = "backToPlayBtn"; backToPlayBtn.className = "btn";
+    $("againBtn").insertAdjacentElement("beforebegin", backToPlayBtn);
+  }
+  backToPlayBtn.textContent = "↩ " + L("返回年份修改");
+  backToPlayBtn.onclick = () => {
+    stopAudio();
+    S.round = Math.max(0, ROUNDS.length - 1);
+    persist();
+    view = "play";
+    render(false);
+  };
+
   let bBtn = $("battleLinkBtn");
   if (!bBtn) {
     bBtn = document.createElement("button");
@@ -771,7 +806,6 @@ async function renderResult() {
   }
 }
 
-let dmTotal = 0;
 function renderDM() {
   dmLock = false;
   if (!dmTotal || pool.length > dmTotal) dmTotal = pool.length;
@@ -832,15 +866,16 @@ function render(instant) {
 }
 
 function openWelcomeModal() {
+  let tmpCat = curCat, tmpEra = fEra, tmpCnt = fCount;
   const catIcons = { music:"🎵", movie:"🎬", tv:"📺", animation:"🎨" };
   const catCards = CATS.map(c => `
-    <button class="wcard ${c.id === curCat ? "on" : ""}" data-wcat="${c.id}" style="text-align:center;padding:10px 6px;">
+    <button class="wcard ${c.id === tmpCat ? "on" : ""}" data-wcat="${c.id}" style="text-align:center;padding:10px 6px;">
       <div style="font-size:20px;margin-bottom:2px;">${catIcons[c.id]}</div>
       <b>${uiLang === "tw" ? c.tc : c.sc}</b>
     </button>
   `).join("");
   const eraCards = ERAS.map(([k, n]) => `
-    <button class="wcard ${k === fEra ? "on" : ""}" data-wera="${k}">
+    <button class="wcard ${k === tmpEra ? "on" : ""}" data-wera="${k}">
       <b>${L(n)}</b>
       <small>${k === "all" ? L("从1980走到2026完整朝圣") : (k === "8090" ? L("港台黄金年代与大陆摇滚初啼") : (k === "0015" ? L("华语乐坛神仙打架与经典剧集") : L("近期爆款热歌、院线大片与国漫")))}</small>
     </button>
@@ -854,23 +889,28 @@ function openWelcomeModal() {
     <div class="welcome-grid" style="margin:8px 0 14px;">${eraCards}</div>
     <div class="controls" style="justify-content:space-between;margin-bottom:0;">
       <div style="display:flex;gap:8px;">
-        <button class="fchip ${fCount === "10" ? "on" : ""}" id="wCnt10">${L("10选1 (完整)")}</button>
-        <button class="fchip ${fCount === "5" ? "on" : ""}" id="wCnt5">${L("5选1 (极速盲盒)")}</button>
+        <button class="fchip ${tmpCnt === "10" ? "on" : ""}" id="wCnt10">${L("10选1 (完整)")}</button>
+        <button class="fchip ${tmpCnt === "5" ? "on" : ""}" id="wCnt5">${L("5选1 (极速盲盒)")}</button>
       </div>
       <button class="btn main" id="wStartBtn">${L("开始挑战 ➡️")}</button>
     </div>
   `);
   for (const b of $("mbody").querySelectorAll("[data-wcat]")) b.onclick = () => {
-    curCat = b.dataset.wcat; ls("so_cat", curCat); fRegion = "all"; fGenre = "all";
+    tmpCat = b.dataset.wcat;
     $("mbody").querySelectorAll("[data-wcat]").forEach(x => x.classList.toggle("on", x === b));
   };
   for (const b of $("mbody").querySelectorAll("[data-wera]")) b.onclick = () => {
-    fEra = b.dataset.wera; ls("so_era", fEra);
+    tmpEra = b.dataset.wera;
     $("mbody").querySelectorAll("[data-wera]").forEach(x => x.classList.toggle("on", x === b));
   };
-  $("wCnt10").onclick = () => { fCount = "10"; ls("so_cnt", "10"); $("wCnt10").classList.add("on"); $("wCnt5").classList.remove("on"); };
-  $("wCnt5").onclick = () => { fCount = "5"; ls("so_cnt", "5"); $("wCnt5").classList.add("on"); $("wCnt10").classList.remove("on"); };
-  $("wStartBtn").onclick = () => { closeModal(); switchChannel(); };
+  $("wCnt10").onclick = () => { tmpCnt = "10"; $("wCnt10").classList.add("on"); $("wCnt5").classList.remove("on"); };
+  $("wCnt5").onclick = () => { tmpCnt = "5"; $("wCnt5").classList.add("on"); $("wCnt10").classList.remove("on"); };
+  $("wStartBtn").onclick = () => {
+    curCat = tmpCat; fEra = tmpEra; fCount = tmpCnt;
+    fRegion = "all"; fGenre = "all";
+    ls("so_cat", curCat); ls("so_era", fEra); ls("so_cnt", fCount);
+    closeModal(); switchChannel();
+  };
 }
 
 async function openRankings(tab = curRankTab) {
@@ -901,7 +941,7 @@ async function openRankings(tab = curRankTab) {
       ? `🏆 ${it.dm_wins} ${L("冠")} · ${it.save_count} ${L("票")}`
       : `🌍 ${it.save_count} ${L("票")}${it.dm_wins ? ` · 🏆 ${it.dm_wins}` : ""}`;
     return `
-      <div class="pickrow" style="cursor:default">
+      <div class="pickrow" data-rid="${it.item_id}" data-ry="${it.year}" style="cursor:pointer">
         <div class="y">#${idx + 1} · ${it.year}</div>
         ${poster ? `<img class="rart loaded" src="${poster}" alt=""/>` : ""}
         <div class="t"><b>${title}</b><small>${L((REGIONS.find(r => r[0] === it.region) || ["", it.region])[1])}</small></div>
@@ -911,6 +951,15 @@ async function openRankings(tab = curRankTab) {
 
   const emptyMsg = tab === "dm" ? L("暂无死斗冠军记录，快去通关一局死斗模式成为首位记录者！") : L("暂无投票，快去投下第一票！");
   $("mbody").innerHTML = `<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}${rows || `<div class="note">${emptyMsg}</div>`}`;
+
+  for (const row of $("mbody").querySelectorAll("[data-rid]")) {
+    const meta = ITEMS_BY_ID[row.dataset.rid];
+    if (!meta) continue;
+    row.onclick = () => {
+      if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, meta); }
+      else openTrailer(meta, row.dataset.ry);
+    };
+  }
 }
 window.openRankings = openRankings;
 
@@ -945,7 +994,6 @@ async function exportSharePoster(champ) {
     return s === String(txt || "") ? s : s.slice(0, -1) + "…";
   };
 
-  // 背景渐变与边框装饰
   const g = ctx.createLinearGradient(0, 0, 1080, 1920);
   g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
@@ -957,13 +1005,11 @@ async function exportSharePoster(champ) {
   const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
 
-  // 顶部抬头
   ctx.fillStyle = pal.ac; ctx.font = "bold 34px sans-serif";
   ctx.fillText(`${L("只能留一个")} · ${catName}`, 76, 114);
   ctx.fillStyle = pal.muted; ctx.font = "26px sans-serif";
   ctx.fillText(`${L(THEMES[design].label)} · ${eraMeta[2]}–${eraMeta[3]} · ${L(fCount + "选1")}`, 76, 158);
 
-  // 称号与头号作品卡片
   ctx.fillStyle = pal.card; ctx.strokeStyle = pal.ac; ctx.lineWidth = 3;
   ctx.fillRect(72, 198, 936, 360); ctx.strokeRect(72, 198, 936, 360);
 
@@ -979,7 +1025,6 @@ async function exportSharePoster(champ) {
   ctx.fillStyle = pal.ac; ctx.font = "bold 32px sans-serif";
   ctx.fillText(fit(`🏅 ${L("品味称号")}：${L(stats.title)}`, 860), 108, 496);
 
-  // 含港/台/陆占比 + 大众同步率面板
   ctx.fillStyle = pal.card; ctx.strokeStyle = pal.border; ctx.lineWidth = 2;
   ctx.fillRect(72, 588, 936, 250); ctx.strokeRect(72, 588, 936, 250);
 
@@ -1003,7 +1048,6 @@ async function exportSharePoster(champ) {
   const syncTxt = stats.syncPct != null ? `${stats.syncPct}%  (${L(stats.syncLabel)})` : L("待更多全网投票解锁");
   ctx.fillText(`🌍 ${L("大众同步率")}：${fit(syncTxt, 680)}`, 108, 796);
 
-  // 精选清单（双栏展示最多 16 项）
   ctx.fillStyle = pal.ac; ctx.font = "bold 30px sans-serif";
   ctx.fillText(`📜 ${L("我的保留清单")} (${list.length} ${L("年")})`, 76, 906);
 
@@ -1020,7 +1064,6 @@ async function exportSharePoster(champ) {
     ctx.fillText(fit(`《${itemTitle(p.s)}》`, 330), x + 98, y + 6);
   });
 
-  // 底部签名
   ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
   ctx.fillText(`${L("只能留一个 · 华语经典编年史")}  |  ${location.host}`, 76, 1842);
 
@@ -1053,13 +1096,13 @@ $("shareBtn").onclick = () => copyText("【" + L("只能留一个") + "】" + L(
 $("posterBtn").onclick = () => exportSharePoster(null);
 $("champPosterBtn").onclick = () => exportSharePoster(dmChampion);
 $("againBtn").onclick = () => { pausedAfterVote = false; S = { round: 0, picks: {}, seed: Math.floor(Math.random() * 100000) }; persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null; view = "play"; render(false); };
-$("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); view = "dm"; render(false); };
+$("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
 $("dmNavBtn").onclick = () => {
   const list = pickList();
   if (list.length < 2) { toast(L("请至少先在 2 个年份留下作品，再开启死斗模式！")); return; }
-  pausedAfterVote = false; stopAudio(); pool = list; view = "dm"; render(false);
+  pausedAfterVote = false; stopAudio(); pool = list; dmTotal = pool.length; view = "dm"; render(false);
 };
-$("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); view = "dm"; render(false); };
+$("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
 $("backBtn").onclick = () => { stopAudio(); view = S.round < ROUNDS.length ? "play" : "result"; render(false); };
 $("rankBtn").onclick = () => openRankings("save");
 $("langBtn").onclick = () => {
@@ -1073,6 +1116,7 @@ $("muteBtn").onclick = () => {
   renderNav();
 };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
+
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeModal(); return; }
   if (!$("modal").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
@@ -1132,12 +1176,12 @@ function openBattleIntroModal() {
 
 (async () => {
   try {
-    const tr = await fetch("./data/trivia.json?v=14", { cache: "no-store" });
+    const tr = await fetch("./data/trivia.json?v=15", { cache: "no-store" });
     if (tr.ok) TRIVIA = await tr.json();
   } catch {}
   for (const c of CATS) {
     try {
-      const r = await fetch(`./data/${c.id}.json?v=14`, { cache: "no-store" });
+      const r = await fetch(`./data/${c.id}.json?v=15`, { cache: "no-store" });
       if (r.ok) {
         CATALOGS[c.id] = await r.json();
         Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -1153,6 +1197,7 @@ function openBattleIntroModal() {
   S = loadState();
   if (FRIEND_BATTLE?.seed) S.seed = FRIEND_BATTLE.seed;
   ROUNDS = buildRounds(S.seed, S.picks);
+  if (S.round < 0) S.round = 0;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
 
