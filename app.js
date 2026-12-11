@@ -1,20 +1,17 @@
-/* =========================================================
-   请把你的 Supabase 信息填回下面两行引号中：
-========================================================= */
 const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
 const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
 
 const CATS = [
-  { id: "music", sc: "中文歌", tc: "中文歌", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
-  { id: "movie", sc: "华语电影", tc: "華語電影", mark: "影", emojis: ["🎬","🎞️","📽️","🍿","🎭","🏮","🗡️","🌃","🎥","🌟"] },
-  { id: "tv", sc: "华语影视", tc: "華語影視", mark: "剧", emojis: ["📺","🎭","🏯","🔍","💞","📜","✨","🎙️","🏙️","🎬"] },
-  { id: "animation", sc: "华语动画", tc: "華語動畫", mark: "漫", emojis: ["🎨","🐉","🦊","✨","🚀","🐼","🏮","⚡","🖌️","🌟"] }
+  { id: "music", sc: "中文歌", tc: "中文歌", icon: "🎵", desc: "盲盒逐首试听揭晓", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
+  { id: "movie", sc: "华语电影", tc: "華語電影", icon: "🎬", desc: "中港澳台院线经典", mark: "影", emojis: ["🎬","🎞️","📽️","🍿","🎭","🏮","🗡️","🌃","🎥","🌟"] },
+  { id: "tv", sc: "华语影视", tc: "華語影視", icon: "📺", desc: "神剧与高分剧集", mark: "剧", emojis: ["📺","🎭","🏯","🔍","💞","📜","✨","🎙️","🏙️","🎬"] },
+  { id: "animation", sc: "华语动画", tc: "華語動畫", icon: "🎨", desc: "国漫与港台卡通", mark: "漫", emojis: ["🎨","🐉","🦊","✨","🚀","🐼","🏮","⚡","🖌️","🌟"] }
 ];
 
 const THEMES = {
-  a: { label:"留声档案", short:"留声", en:"ARCHIVE", dot:"#d9482b", tag:"万千经典 · 只留一部", hint:"选一入档案柜。点左上角试听或看预告，点封面选中后再点下方确认。", confirm:"留下这一年", result:"你的年度档案", champ:"🏆", vs:"针锋相对 · 点谁谁留" },
-  b: { label:"霓虹夜赛", short:"霓虹", en:"NEON ARENA", dot:"#25e8ff", tag:"群星争鸣 · 强者留名", hint:"年度淘汰赛。试听、看预告、锁定、晋级——手别抖。", confirm:"锁定独苗", result:"幸存者名单", champ:"👑", vs:"VS · 点击你想留下的那一个" },
-  c: { label:"水墨年鉴", short:"水墨", en:"INK ALMANAC", dot:"#bf2c26", tag:"岁序更替 · 一印落定", hint:"一年数选，择一而留。点选册页，钤印为定。", confirm:"钤印 · 留", result:"你的岁选长卷", champ:"🏮", vs:"对 · 二者择一，落子无悔" }
+  a: { label:"留声档案", short:"留声", en:"VINYL ARCHIVE", dot:"#d9482b", tag:"四十七载华语声影 · 十选其一，入柜封存", hint:"点左上角试听或看预告，点封面选中后点击底部「留下这一年」。", confirm:"留下这一年", result:"你的年度档案", champ:"🏆", vs:"针锋相对 · 点谁谁留" },
+  b: { label:"霓虹夜赛", short:"霓虹", en:"NEON ARENA", dot:"#25e8ff", tag:"1980–2026 华语经典生存淘汰赛 · 强者留名", hint:"试听、锁定、晋级——选出这一年的唯一幸存者。", confirm:"锁定独苗", result:"幸存者名单", champ:"👑", vs:"VS · 点击你想留下的那一个" },
+  c: { label:"水墨年鉴", short:"水墨", en:"INK ALMANAC", dot:"#bf2c26", tag:"岁序更替，十选留一 · 钤印为定，以作年鉴", hint:"一年十选，择一而留。点选册页，下方钤印为定。", confirm:"钤印 · 留", result:"你的岁选长卷", champ:"🏮", vs:"对 · 二者择一，落子无悔" }
 };
 
 const REGIONS = [["all","全部"],["CN","大陆"],["HK","香港"],["TW","台湾"],["MO","澳门"]];
@@ -25,34 +22,12 @@ const GENRES_BY_CAT = {
   animation: [["all","全部"],["ani_movie","动画电影"],["ani_series","动画剧集"]]
 };
 const ERAS = [
-  ["all", "全47年 (80–26)", 1980, 2026],
-  ["8090", "80/90怀旧 (80–99)", 1980, 1999],
-  ["0015", "千禧黄金 (00–15)", 2000, 2015],
-  ["1626", "近十年热榜 (16–26)", 2016, 2026]
+  ["all", "全47年 (1980–2026)", "完整编年史朝圣", 1980, 2026],
+  ["8090", "80·90怀旧 (1980–1999)", "港台黄金期与摇滚初啼", 1980, 1999],
+  ["0015", "千禧黄金 (2000–2015)", "华语乐坛神仙打架", 2000, 2015],
+  ["1626", "近十年热榜 (2016–2026)", "爆款热歌大片与国漫", 2016, 2026]
 ];
-const COUNTS = [["10", "10选1"], ["5", "5选1"]];
 const BRAND = ["只","能","留","一"];
-
-(function injectUpgradeStyles() {
-  const st = document.createElement("style");
-  st.textContent = `
-    .rank-tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
-    .rtab{padding:7px 14px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid rgba(128,128,128,.3);background:transparent;color:inherit;opacity:.75}
-    .rtab.on{background:var(--acc);border-color:var(--acc);color:#fff;opacity:1}
-    body[data-design="b"] .rtab.on{color:#05060e}
-    #triviaBox{margin-top:16px;padding:14px 16px;border-radius:14px;border:1px solid var(--acc);background:rgba(255,255,255,.04);line-height:1.75;font-size:13.5px}
-    body[data-design="c"] #triviaBox{background:#fbf7ec}
-    #triviaBox .tb-head{font-weight:800;color:var(--acc);margin-bottom:5px;font-size:14.5px}
-    .fsep{opacity:.35;margin:0 4px}
-    .welcome-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-    @media(max-width:540px){.welcome-grid{grid-template-columns:1fr}}
-    .wcard{padding:12px 14px;border-radius:12px;border:1px solid rgba(128,128,128,.3);text-align:left;background:transparent;color:inherit;transition:.2s}
-    .wcard:hover,.wcard.on{border-color:var(--acc);background:rgba(245,158,11,.12)}
-    .wcard b{display:block;font-size:14px;margin-bottom:3px}
-    .wcard small{opacity:.72;font-size:12px}
-  `;
-  document.head.appendChild(st);
-})();
 
 const $ = id => document.getElementById(id);
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
@@ -61,31 +36,30 @@ let design = ls("so_design") || "a"; if (!THEMES[design]) design = "a";
 let uiLang = ls("so_lang") || "cn", conv = null;
 let muted = ls("so_mute") === "1";
 let curCat = ls("so_cat") || "music"; if (!CATS.some(c => c.id === curCat)) curCat = "music";
-let fRegion = "all", fGenre = "all";
+let fGenre = "all";
 let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "all";
-let fCount = ls("so_cnt") || "10";
+
 let CATALOGS = {}, ITEMS_BY_ID = {}, TRIVIA = {};
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
+let seqActive = false, seqIdx = 0, seqSkipTimer = null;
 let votesMap = {}, dmChampion = null, curRankTab = "save", dmTotal = 0;
-let au = new Audio(), playingEl = null, juke = false, jukeTimer = null, _sb = null;
-au.muted = muted; au.onended = () => stopAudio();
+let au = new Audio(), playingEl = null, _sb = null;
+au.muted = muted;
 
 function parseBattleParam() {
   try {
     const raw = new URLSearchParams(location.search).get("b");
     if (!raw) return null;
     const parts = raw.split(".");
-    const cat = parts[0], era = parts[1] || "all", cnt = parts[2] || "10";
-    const hasSeed = parts.length >= 5;
-    const seed = hasSeed ? Number(parts[3]) : null;
-    const pairsStr = hasSeed ? parts[4] : parts[3];
+    const cat = parts[0], era = parts[1] || "all";
+    const pairsStr = parts.length >= 5 ? parts[4] : parts[3];
     if (!cat || !pairsStr) return null;
     const picks = {};
     pairsStr.split(",").forEach(seg => {
       const [y, id] = seg.split(":");
       if (y && id) picks[y] = id;
     });
-    return Object.keys(picks).length ? { cat, era, cnt, seed, picks } : null;
+    return Object.keys(picks).length ? { cat, era, picks } : null;
   } catch { return null; }
 }
 let FRIEND_BATTLE = parseBattleParam();
@@ -94,7 +68,7 @@ function buildBattleUrl() {
   const list = pickList();
   const pairs = list.map(p => `${p.y}:${p.s.id}`).join(",");
   const base = location.origin + location.pathname;
-  return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.${fCount}.${S.seed || 0}.${pairs}`)}`;
+  return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
 }
 
 function L(s) {
@@ -114,6 +88,7 @@ function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
 let _actx = null;
 function playSfx(kind) {
   if (muted) return;
+  if (kind === "pick" && !au.paused) return; 
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -171,34 +146,24 @@ async function sendVote(cat, year, item, oldItemId, isDm = false) {
   else await fetchYearVotes(cat, year);
 }
 
-function stateKey() { return `so_v4_${curCat}_${fRegion}_${fGenre}_${fEra}_${fCount}`; }
+function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}`; }
 function loadState() {
   try {
     const s = JSON.parse(ls(stateKey()));
     if (s && typeof s.round === "number" && s.picks) return s;
   } catch {}
-  return { round: 0, picks: {}, seed: Math.floor(Math.random() * 100000) };
+  return { round: 0, picks: {} };
 }
 function persist() { ls(stateKey(), JSON.stringify(S)); }
 
-function buildRounds(seed, picksObj) {
+function buildRounds() {
   const catData = CATALOGS[curCat] || {};
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
-  const minY = eraMeta[2], maxY = eraMeta[3];
-  const limit = Number(fCount) || 10;
-
-  return Object.keys(catData).sort().filter(y => Number(y) >= minY && Number(y) <= maxY).map(y => {
-    let items = (catData[y] || []).filter(it => (fRegion === "all" || it.region === fRegion) && (fGenre === "all" || it.genre === fGenre));
-    if (limit === 5 && items.length > 5) {
-      const pickedVal = picksObj ? picksObj[y] : null;
-      items = [...items].sort((a, b) => {
-        if (pickedVal && a.id === pickedVal) return -1;
-        if (pickedVal && b.id === pickedVal) return 1;
-        return hash(`${seed}_${y}_${a.id}`) - hash(`${seed}_${y}_${b.id}`);
-      }).slice(0, 5);
-    }
-    return { y, items };
-  }).filter(r => r.items.length > 0);
+  const minY = eraMeta[3], maxY = eraMeta[4];
+  return Object.keys(catData).sort().filter(y => Number(y) >= minY && Number(y) <= maxY).map(y => ({
+    y,
+    items: (catData[y] || []).filter(it => fGenre === "all" || it.genre === fGenre)
+  })).filter(r => r.items.length > 0);
 }
 
 function getPickedIndex(r) {
@@ -210,19 +175,8 @@ function getPickedIndex(r) {
   return idx >= 0 ? idx : null;
 }
 
-function ensureTriviaBox() {
-  let box = $("triviaBox");
-  if (!box) {
-    box = document.createElement("div");
-    box.id = "triviaBox";
-    box.hidden = true;
-    $("grid").insertAdjacentElement("beforebegin", box);
-  }
-  return box;
-}
-
-function showTriviaFor(it, year, scrollIntoView = false) {
-  const box = ensureTriviaBox();
+function showTriviaFor(it, year) {
+  const box = $("triviaBox");
   if (!it) { box.hidden = true; return; }
   box.hidden = false;
 
@@ -232,7 +186,7 @@ function showTriviaFor(it, year, scrollIntoView = false) {
     const fItem = ITEMS_BY_ID[fid];
     if (fItem) {
       const same = fid === it.id;
-      battleHtml = `<div style="margin-bottom:8px;padding:8px 10px;border-radius:8px;background:${same ? "rgba(16,185,129,.16)" : "rgba(244,63,94,.16)"};font-weight:700;font-size:13px;">
+      battleHtml = `<div style="margin-bottom:8px;padding:8px 12px;border-radius:8px;background:${same ? "rgba(16,185,129,.16)" : "rgba(244,63,94,.16)"};font-weight:700;font-size:13px;">
         ${same ? `🤝 ${L("默契！好友在这一年也救下了")}《${itemTitle(fItem)}》` : `💥 ${L("分歧！好友在这一年选的是")}《${itemTitle(fItem)}》`}
       </div>`;
     }
@@ -243,13 +197,13 @@ function showTriviaFor(it, year, scrollIntoView = false) {
   } else {
     box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${itemTitle(it)}》(${year})</div><div style="opacity:.8">${itemCreator(it) ? `${L("主创/演唱")}：${itemCreator(it)} · ` : ""}${L("经典代表作之一")}</div>`;
   }
-  if (scrollIntoView) {
-    setTimeout(() => box.scrollIntoView({ behavior: "smooth", block: "nearest" }), 80);
-  }
 }
 
-function stopAudio() {
-  au.pause(); clearTimeout(jukeTimer);
+function stopAudio(keepSeq = false) {
+  clearTimeout(seqSkipTimer);
+  if (!keepSeq) seqActive = false;
+  au.pause();
+  try { au.currentTime = 0; } catch {}
   if (playingEl) {
     playingEl.classList.remove("playing");
     const b = playingEl.querySelector(".play");
@@ -258,18 +212,8 @@ function stopAudio() {
   }
 }
 
-async function playSong(el, it) {
-  stopAudio();
-  if (muted) { toast(L("当前已静音，点右上角 🔇 开启声音")); return; }
-  const btn = el.querySelector(".play");
-  const start = u => {
-    au.src = u;
-    au.play().then(() => { el.classList.add("playing"); if (btn) btn.textContent = "⏸"; playingEl = el; })
-      .catch(() => { if (btn) btn.textContent = "▶"; toast(L("播放失败")); });
-  };
-  if (it.previewUrl) return start(it.previewUrl);
-  if (btn) btn.textContent = "…";
-
+async function resolveAudioUrl(el, it) {
+  if (it.previewUrl) return it.previewUrl;
   const artist = (it.creator || "").split("/")[0].trim();
   const countries = it.region === "HK" ? ["HK", "TW", "US"] : ["TW", "HK", "US"];
   for (const country of countries) {
@@ -287,21 +231,113 @@ async function playSong(el, it) {
           if (img && cov) { img.onload = () => { img.classList.add("loaded"); cov.classList.add("hasart"); }; img.src = it.poster; }
           if (rart) { rart.src = it.poster; rart.classList.add("loaded"); }
         }
-        return start(hit.previewUrl);
+        return hit.previewUrl;
       }
     } catch {}
   }
-  if (btn) btn.textContent = "▶";
-  toast(L("未找到官方试听"));
+  return "";
 }
 
-function jukePlay(i) {
+async function playSong(el, it, fromSeq = false) {
+  stopAudio(fromSeq);
+  if (muted) {
+    if (fromSeq) {
+      seqActive = false;
+      updateSeqBanner(`🔇 ${L("当前已静音，请开启右上角声音后试听，或点击「快进揭晓」显示全部")}`);
+    } else {
+      toast(L("当前已静音，点右上角 🔇 开启声音"));
+    }
+    return false;
+  }
+  const btn = el.querySelector(".play");
+  if (btn) btn.textContent = "…";
+  const url = await resolveAudioUrl(el, it);
+  if (!url) {
+    if (btn) btn.textContent = "▶";
+    if (!fromSeq) toast(L("未找到官方试听"));
+    return false;
+  }
+  if (fromSeq && !seqActive) {
+    if (btn) btn.textContent = "▶";
+    return false;
+  }
+  au.src = url;
+  try {
+    await au.play();
+    el.classList.add("playing");
+    if (btn) btn.textContent = "⏸";
+    playingEl = el;
+    return true;
+  } catch {
+    if (btn) btn.textContent = "▶";
+    if (fromSeq) {
+      seqActive = false;
+      updateSeqBanner(`▶ ${L("浏览器拦截了自动播放，请点击卡片左上角 ▶ 试听，或点「快进揭晓」")}`);
+    } else {
+      toast(L("播放失败"));
+    }
+    return false;
+  }
+}
+
+function updateSeqBanner(html, show = true) {
+  const b = $("seqBanner");
+  b.hidden = !show;
+  if (show) b.innerHTML = `<div class="seq-left"><span class="seq-dot"></span><span>${html}</span></div>`;
+}
+
+async function runMusicSequenceStep(idx) {
+  const r = ROUNDS[S.round];
+  if (!seqActive || !r || curCat !== "music" || view !== "play") return;
+  if (idx >= r.items.length) {
+    seqActive = false;
+    updateSeqBanner(`✅ ${L("本年全部")} ${r.items.length} ${L("首歌已揭晓完毕，请选中你最想留下的一首！")}`);
+    upd();
+    return;
+  }
+
+  seqIdx = idx;
+  const g = $("grid");
+  const card = g.children[idx];
+  const it = r.items[idx];
+  if (!card) return;
+
+  card.hidden = false;
+  requestAnimationFrame(() => card.classList.add("show"));
+  revealed = Math.max(revealed, idx + 1);
+  upd();
+
+  updateSeqBanner(`${L("盲盒试听揭晓中")}：${L("第")} ${idx + 1} / ${r.items.length} ${L("首")} · 《${itemTitle(it)}》— ${itemCreator(it)}`);
+  const ok = await playSong(card, it, true);
+  if (!seqActive) return;
+
+  if (!ok && !muted) {
+    updateSeqBanner(`⏭ 《${itemTitle(it)}》${L("暂缺试听源，即将揭晓下一首...")}`);
+    seqSkipTimer = setTimeout(() => runMusicSequenceStep(idx + 1), 1500);
+  }
+}
+
+au.onended = () => {
+  const wasSeq = seqActive;
+  const nextIdx = seqIdx + 1;
+  stopAudio(wasSeq);
+  if (wasSeq && curCat === "music" && view === "play") {
+    runMusicSequenceStep(nextIdx);
+  }
+};
+
+function fastRevealAll() {
+  timers.forEach(clearTimeout); timers = [];
+  clearTimeout(seqSkipTimer);
+  seqActive = false;
+  stopAudio();
   const cards = [...$("grid").children];
-  if (!juke || i >= cards.length) { juke = false; stopAudio(); $("jukeBtn").textContent = L("▶ 连续试听"); return; }
-  const el = cards[i], it = ROUNDS[S.round].items[i];
-  el.scrollIntoView({ block:"nearest", behavior:"smooth" });
-  playSong(el, it);
-  jukeTimer = setTimeout(() => jukePlay(i + 1), 10000);
+  cards.forEach(c => { c.hidden = false; c.classList.add("show"); });
+  revealed = cards.length;
+  if (curCat === "music") {
+    updateSeqBanner(`⏩ ${L("已快进揭晓全部")} ${cards.length} ${L("首歌曲，并已暂停播放（点击任意歌曲左上角 ▶ 可单独试听）")}`);
+  }
+  upd();
 }
 
 function openTrailer(it, year) {
@@ -326,9 +362,9 @@ addEventListener("resize", sizeFx); sizeFx();
 function burst(x, y) {
   if (design !== "b") return;
   const cols = ["#25e8ff","#ff2e97","#b7ff2e","#ffb020","#e8f0ff"];
-  for (let i = 0; i < 90; i++) {
-    const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 6;
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, l: 1, s: 2 + Math.random() * 3, c: cols[i % 5], r: Math.random() * Math.PI });
+  for (let i = 0; i < 95; i++) {
+    const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 6.5;
+    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, l: 1, s: 2 + Math.random() * 3.5, c: cols[i % 5], r: Math.random() * Math.PI });
   }
   if (!fxRun) { fxRun = true; requestAnimationFrame(fxLoop); }
 }
@@ -380,7 +416,8 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
   el.querySelector(".play").onclick = e => {
     e.stopPropagation();
     if (curCat === "music") {
-      if (playingEl === el) stopAudio(); else playSong(el, it);
+      seqActive = false;
+      if (playingEl === el) stopAudio(); else playSong(el, it, false);
     } else {
       openTrailer(it, year);
     }
@@ -407,82 +444,56 @@ function renderNav() {
   $("brandtxt").innerHTML = brandHTML();
 
   $("catTabs").innerHTML = CATS.map(c =>
-    `<button class="cbtn ${c.id === curCat ? "on" : ""}" data-cat="${c.id}">${uiLang === "tw" ? c.tc : c.sc}</button>`
+    `<button class="cbtn ${c.id === curCat ? "on" : ""}" data-cat="${c.id}">${c.icon} ${uiLang === "tw" ? c.tc : c.sc}</button>`
   ).join("");
   for (const b of $("catTabs").children) b.onclick = () => {
     if (curCat === b.dataset.cat) return;
     curCat = b.dataset.cat; ls("so_cat", curCat);
-    fRegion = "all"; fGenre = "all"; switchChannel();
+    fGenre = "all"; switchChannel();
   };
 
-  $("themes").innerHTML = `<span class="tlabel">${L("风格")}</span>` + Object.keys(THEMES).map(k =>
+  $("themes").innerHTML = Object.keys(THEMES).map(k =>
     `<button class="tbtn ${k === design ? "on" : ""}" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${L(THEMES[k].short)}</button>`
   ).join("");
   for (const b of $("themes").querySelectorAll(".tbtn")) b.onclick = () => {
     if (design === b.dataset.k) return;
-    design = b.dataset.k; ls("so_design", design); stopAudio(); juke = false; render(true);
+    design = b.dataset.k; ls("so_design", design); stopAudio(); render(true);
     toast(L("已切换风格") + "：" + L(THEMES[design].label));
   };
 
-  $("rankBtn").textContent = "🏆 " + L("排行榜");
+  $("rankBtn").textContent = "🏆 " + L("榜单");
   $("dmNavBtn").textContent = "⚔️ " + L("死斗");
   $("langBtn").textContent = uiLang === "tw" ? "简" : "繁";
   $("muteBtn").textContent = muted ? "🔇" : "🔊";
-  const eraLabel = (ERAS.find(e => e[0] === fEra) || ERAS[0])[1];
-  $("footLine").textContent = L("只能留一个") + " · " + L(eraLabel) + " · " + (sb() ? L("已连接全球实时投票") : L("本地模式"));
-}
 
-function renderMast() {
-  const T = THEMES[design], catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
-  $("mast").innerHTML = `<div class="mname">${brandHTML()}</div><div class="mtag">${L(T.tag)} · ${catName}</div><div class="mbadge">${L(T.label)} · ${eraMeta[2]}–${eraMeta[3]} · ${L(fCount + "选1")}</div>`;
-  document.title = L("只能留一个") + " · " + catName + ` ${eraMeta[2]}–${eraMeta[3]}`;
+  document.title = L("只能留一个") + " · " + catName + ` ${eraMeta[3]}–${eraMeta[4]}`;
   document.documentElement.lang = uiLang === "tw" ? "zh-Hant" : "zh-CN";
-}
-
-function ensureModeRow() {
-  let row = $("modeFilterRow");
-  if (!row) {
-    row = document.createElement("div");
-    row.id = "modeFilterRow";
-    row.className = "frow";
-    row.innerHTML = `<span class="flabel" id="modeLabel">赛制</span><div class="fchips" id="modeChips"></div>`;
-    $("filters").appendChild(row);
-  }
-  return row;
+  $("footLine").textContent = L("只能留一个") + " · " + L(eraMeta[1]) + " · " + (sb() ? L("已连接全球实时投票") : L("本地模式"));
 }
 
 function renderFilters() {
   $("genreLabel").textContent = L("类型");
   $("genreChips").innerHTML = (GENRES_BY_CAT[curCat] || []).map(([k, n]) => `<button class="fchip ${k === fGenre ? "on" : ""}" data-k="${k}">${L(n)}</button>`).join("");
   for (const b of $("genreChips").children) b.onclick = () => { if (fGenre === b.dataset.k) return; fGenre = b.dataset.k; switchChannel(); };
-   
-  ensureModeRow();
-  $("modeLabel").textContent = L("赛制");
-  const eraBtns = ERAS.map(([k, n]) => `<button class="fchip ${k === fEra ? "on" : ""}" data-era="${k}">${L(n)}</button>`).join("");
-  const cntBtns = COUNTS.map(([k, n]) => `<button class="fchip ${k === fCount ? "on" : ""}" data-cnt="${k}">${L(n)}</button>`).join("");
-  $("modeChips").innerHTML = eraBtns + `<span class="fsep">|</span>` + cntBtns + `<span class="fsep">|</span><button class="fchip" id="openGuideBtn">🚀 ${L("开局向导")}</button>`;
-  $("openGuideBtn").onclick = openWelcomeModal;
 
-  for (const b of $("modeChips").querySelectorAll("[data-era]")) b.onclick = () => {
+  $("eraLabel").textContent = L("时代");
+  $("eraChips").innerHTML = ERAS.map(([k, n]) => `<button class="fchip ${k === fEra ? "on" : ""}" data-era="${k}">${L(n)}</button>`).join("");
+  for (const b of $("eraChips").children) b.onclick = () => {
     if (fEra === b.dataset.era) return;
     fEra = b.dataset.era; ls("so_era", fEra); switchChannel();
     toast(L("已切换时代") + "：" + L(ERAS.find(e => e[0] === fEra)[1]));
-  };
-  for (const b of $("modeChips").querySelectorAll("[data-cnt]")) b.onclick = () => {
-    if (fCount === b.dataset.cnt) return;
-    fCount = b.dataset.cnt; ls("so_cnt", fCount); switchChannel();
-    toast(L("已切换为每年") + " " + L(fCount + "选1"));
   };
 }
 
 function switchChannel() {
   pausedAfterVote = false;
+  stopAudio();
   S = loadState();
-  ROUNDS = buildRounds(S.seed, S.picks);
+  ROUNDS = buildRounds();
   if (S.round < 0) S.round = 0;
-  sel = null; stopAudio(); juke = false;
+  sel = null;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
 }
@@ -492,23 +503,23 @@ function upd() {
   const pickedIdx = getPickedIndex(r);
   if (pausedAfterVote) {
     $("saveBtn").disabled = false;
-    if (sel != null && sel !== pickedIdx) {
-      $("saveBtn").textContent = "🔄 " + L("改选这一部");
-    } else {
-      $("saveBtn").textContent = S.round + 1 >= ROUNDS.length ? ("🏆 " + L("查看全部结果")) : ("➡️ " + L("继续下一年"));
-    }
+    $("saveBtn").textContent = (sel != null && sel !== pickedIdx)
+      ? ("🔄 " + L("改选这一部"))
+      : (S.round + 1 >= ROUNDS.length ? ("🏆 " + L("查看全部结果")) : ("➡️ " + L("继续下一年")));
     return;
   }
   $("saveBtn").textContent = (design === "c" ? "🔏 " : "💾 ") + L(T.confirm);
-  $("saveBtn").disabled = !(r && revealed >= r.items.length && sel != null && !saving);
+  $("saveBtn").disabled = !(r && sel != null && !saving);
 }
 
-async function renderPlay(instant, scrollTrivia = false) {
-  timers.forEach(clearTimeout); timers = []; revealed = 0;
-  const keepSel = sel; sel = null;
+async function renderPlay(instant) {
+  timers.forEach(clearTimeout); timers = [];
+  clearTimeout(seqSkipTimer);
+  const keepSel = sel; sel = null; revealed = 0;
   const T = THEMES[design], r = ROUNDS[S.round];
-  ensureTriviaBox().hidden = true;
-  if (!r) { $("grid").innerHTML = `<div class="note">${L("当前筛选下暂无作品，请换个地区、类型或时代试试。")}</div>`; return; }
+  $("triviaBox").hidden = true;
+  $("seqBanner").hidden = true;
+  if (!r) { $("grid").innerHTML = `<div class="note">${L("当前筛选下暂无作品，请换个类型或时代试试。")}</div>`; return; }
 
   await fetchYearVotes(curCat, r.y);
   const pickedIdx = getPickedIndex(r);
@@ -517,24 +528,30 @@ async function renderPlay(instant, scrollTrivia = false) {
 
   $("yvert").textContent = cnYear(r.y);
   $("year").textContent = r.y;
-  $("prog").textContent = (S.round + 1) + " / " + ROUNDS.length;
-  $("hint").textContent = L(T.hint);
+  $("prog").textContent = `${S.round + 1} / ${ROUNDS.length} ${L("年")}`;
+  $("hint").textContent = curCat === "music" && !showVotes && !instant
+    ? L("盲盒逐首试听模式：播完一首自动揭晓下一首，也可点「快进揭晓」立即显示全部。")
+    : L(T.hint);
 
   const g = $("grid"); g.innerHTML = "";
+  const wizardOpen = !$("wizardOverlay").hidden;
+  const isSeqMusic = curCat === "music" && !showVotes && !instant && !wizardOpen;
+
   r.items.forEach((it, i) => {
     const el = buildCard(it, i, "round", r.y, totalVotes, showVotes);
+    if (isSeqMusic) el.hidden = true;
     g.appendChild(el);
-    if (instant) { el.classList.add("show"); revealed++; }
-    else timers.push(setTimeout(() => { el.classList.add("show"); revealed++; upd(); }, 200 * (i + 1)));
+    if (!isSeqMusic) {
+      if (instant) { el.classList.add("show"); revealed++; }
+      else timers.push(setTimeout(() => { el.classList.add("show"); revealed++; upd(); }, 55 * (i + 1)));
+    }
   });
 
   if (keepSel != null && keepSel < r.items.length) sel = keepSel;
   else if (pickedIdx != null && pickedIdx < r.items.length) sel = pickedIdx;
-  if (sel != null) [...g.children].forEach((c, j) => c.classList.toggle("sel", j === sel));
-  if (showVotes && sel != null && r.items[sel]) showTriviaFor(r.items[sel], r.y, scrollTrivia);
+  if (sel != null && !isSeqMusic) [...g.children].forEach((c, j) => c.classList.toggle("sel", j === sel));
+  if (showVotes && sel != null && r.items[sel]) showTriviaFor(r.items[sel], r.y);
 
-  $("jukeBtn").hidden = curCat !== "music";
-  $("jukeBtn").textContent = juke ? L("⏹ 停止试听") : L("▶ 连续试听");
   $("fastBtn").textContent = L("⏩ 快进揭晓");
   $("jumpBtn").textContent = L("📅 跳转年份");
   $("newBtn").textContent = L("🔄 重置");
@@ -543,10 +560,15 @@ async function renderPlay(instant, scrollTrivia = false) {
     `<button class="sbtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${rr.y}${getPickedIndex(rr) != null ? " ✓" : ""}</button>`
   ).join("");
   for (const b of $("strip").children) b.onclick = () => {
-    pausedAfterVote = false; S.round = +b.dataset.i; persist(); sel = null; stopAudio(); juke = false; render(false);
+    pausedAfterVote = false; stopAudio(); S.round = +b.dataset.i; persist(); sel = null; render(false);
   };
-  $("covnote").textContent = L("本频道") + " " + ROUNDS.length + " " + L("个年份 · 本年") + " " + r.items.length + " " + L("部候选");
+  $("covnote").textContent = L("本频道共") + " " + ROUNDS.length + " " + L("个年份 · 每年固定 10 选 1");
   upd();
+
+  if (isSeqMusic) {
+    seqActive = true;
+    runMusicSequenceStep(0);
+  }
 }
 
 function computeDecadeTitle(list) {
@@ -561,7 +583,6 @@ function computeDecadeTitle(list) {
   if (regCount.HK / n >= 0.55) mainTitle = "港风黄金一代";
   else if (regCount.TW / n >= 0.55) mainTitle = "宝岛文艺浪漫派";
   else if (regCount.CN / n >= 0.55) mainTitle = "内地时代见证者";
-
   const topG = Object.entries(genCount).sort((a, b) => b[1] - a[1])[0]?.[0];
   const gName = (GENRES_BY_CAT[curCat] || []).find(g => g[0] === topG)?.[1] || "";
   return gName && topG !== "all" ? `${mainTitle} · ${gName}控` : mainTitle;
@@ -598,11 +619,11 @@ function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
     const p = decadePicks.find(x => x.y === row.dataset.hy);
     if (!p) continue;
     row.onclick = () => {
-      if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s); }
+      if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s, false); }
       else openTrailer(p.s, p.y);
     };
   }
-  $("htNextBtn").onclick = () => { stopAudio(); closeModal(); };
+  $("htNextBtn").onclick = () => { stopAudio(); closeModal(); if (curCat === "music" && view === "play") render(false); };
   $("htCopyBtn").onclick = () => copyText(`【${L("只能留一个")} · ${decadeStart}–${decadeEnd}】\n🏅 ${L(titleTag)}\n` + decadePicks.map(p => `${p.y} 《${itemTitle(p.s)}》`).join("\n"));
   $("htDmBtn").onclick = () => {
     if (decadePicks.length < 2) return;
@@ -617,7 +638,7 @@ function advanceRound() {
   pausedAfterVote = false;
   S.round++;
   persist();
-  stopAudio(); juke = false; sel = null;
+  stopAudio(); sel = null;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
 
@@ -625,7 +646,8 @@ function advanceRound() {
     const dStart = finishedYear - 9;
     const decadePicks = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
     if (decadePicks.length >= 1) {
-      setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 260);
+      stopAudio();
+      setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 220);
     }
   }
 }
@@ -641,8 +663,10 @@ async function doSave() {
   if (saving || sel == null) return;
   const chosen = sel, item = r.items[chosen];
   const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
-  saving = true; upd();
-  $("grid").children[chosen].classList.add("saved");
+  saving = true; stopAudio(); upd();
+  const cards = [...$("grid").children];
+  cards.forEach(c => { c.hidden = false; c.classList.add("show"); });
+  cards[chosen].classList.add("saved");
   playSfx("confirm");
   if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
 
@@ -652,7 +676,7 @@ async function doSave() {
   saving = false;
   pausedAfterVote = true;
   toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
-  await renderPlay(true, true);
+  await renderPlay(true);
 }
 
 function pickList() {
@@ -672,7 +696,6 @@ async function computeTasteStats(list) {
     CN: Math.round((reg.CN / n) * 100),
     MO: Math.round((reg.MO / n) * 100)
   };
-
   let syncPct = null;
   const cl = sb();
   if (cl && list.length) {
@@ -696,7 +719,6 @@ async function computeTasteStats(list) {
       }
     } catch {}
   }
-
   let syncLabel = "暂无足够全网数据";
   if (syncPct != null) {
     if (syncPct >= 80) syncLabel = "全民公约数 · 时代风向标";
@@ -741,7 +763,7 @@ async function renderResult() {
     row.innerHTML = `<div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button><span class="glob"></span>`;
     const img = row.querySelector(".rart");
     if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
-    row.onclick = () => { if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s); } else openTrailer(p.s, p.y); };
+    row.onclick = () => { if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s, false); } else openTrailer(p.s, p.y); };
     $("picks").appendChild(row);
   });
   if (!list.length) $("picks").innerHTML = `<div class="note">${L("还没有留下任何作品。")}</div>`;
@@ -854,7 +876,7 @@ async function renderChamp() {
 }
 
 function render(instant) {
-  renderNav(); renderMast(); renderFilters();
+  renderNav(); renderFilters();
   for (const v of ["play", "result", "dm", "champ"]) $(v).hidden = (v !== view);
   if (view === "play") renderPlay(instant);
   else if (view === "result") renderResult();
@@ -862,68 +884,130 @@ function render(instant) {
   else renderChamp();
 }
 
-function openWelcomeModal() {
-  let tmpCat = curCat, tmpEra = fEra, tmpCnt = fCount;
-  const catIcons = { music:"🎵", movie:"🎬", tv:"📺", animation:"🎨" };
-  const catCards = CATS.map(c => `
-    <button class="wcard ${c.id === tmpCat ? "on" : ""}" data-wcat="${c.id}" style="text-align:center;padding:10px 6px;">
-      <div style="font-size:20px;margin-bottom:2px;">${catIcons[c.id]}</div>
-      <b>${uiLang === "tw" ? c.tc : c.sc}</b>
-    </button>
-  `).join("");
-  const eraCards = ERAS.map(([k, n]) => `
-    <button class="wcard ${k === tmpEra ? "on" : ""}" data-wera="${k}">
-      <b>${L(n)}</b>
-      <small>${k === "all" ? L("从1980走到2026完整朝圣") : (k === "8090" ? L("港台黄金年代与大陆摇滚初啼") : (k === "0015" ? L("华语乐坛神仙打架与经典剧集") : L("近期爆款热歌、院线大片与国漫")))}</small>
-    </button>
-  `).join("");
-  openModal(`
-    <h3>🚀 ${L("欢迎来到「只能留一个」")}</h3>
-    <div class="note">${L("先选你想挑战的类型、时代与赛制，全网实时统计票数，选完还能开启 1v1 死斗！")}</div>
-    <div style="font-size:12px;opacity:.7;margin-top:8px;">1. ${L("选择分类")}</div>
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 12px;">${catCards}</div>
-    <div style="font-size:12px;opacity:.7;">2. ${L("选择时代")}</div>
-    <div class="welcome-grid" style="margin:8px 0 14px;">${eraCards}</div>
-    <div class="controls" style="justify-content:space-between;margin-bottom:0;">
-      <div style="display:flex;gap:8px;">
-        <button class="fchip ${tmpCnt === "10" ? "on" : ""}" id="wCnt10">${L("10选1 (完整)")}</button>
-        <button class="fchip ${tmpCnt === "5" ? "on" : ""}" id="wCnt5">${L("5选1 (极速盲盒)")}</button>
+function openWizard(battleMode = false) {
+  stopAudio();
+  const ov = $("wizardOverlay");
+  ov.classList.remove("exiting");
+  ov.hidden = false;
+  $("stage").classList.add("entering");
+
+  let tmpCat = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
+  let tmpEra = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.era : fEra;
+
+  function drawWiz() {
+    document.body.dataset.design = design;
+    const T = THEMES[design];
+    const themeBtns = Object.keys(THEMES).map(k =>
+      `<button class="tbtn ${k === design ? "on" : ""}" data-wt="${k}"><i style="background:${THEMES[k].dot}"></i>${L(THEMES[k].label)}</button>`
+    ).join("");
+
+    const catCards = CATS.map(c => `
+      <button class="wopt ${c.id === tmpCat ? "on" : ""}" data-wc="${c.id}">
+        <b>${c.icon} ${uiLang === "tw" ? c.tc : c.sc}</b>
+        <small>${L(c.desc)}</small>
+      </button>
+    `).join("");
+
+    const eraCards = ERAS.map(([k, name, desc]) => `
+      <button class="wopt ${k === tmpEra ? "on" : ""}" data-we="${k}">
+        <b>${L(name)}</b>
+        <small>${L(desc)}</small>
+      </button>
+    `).join("");
+
+    let battleNote = "";
+    if (battleMode && FRIEND_BATTLE) {
+      const sample = Object.keys(FRIEND_BATTLE.picks).sort().slice(0, 3).map(y => {
+        const it = ITEMS_BY_ID[FRIEND_BATTLE.picks[y]];
+        return it ? `${y}《${itemTitle(it)}》` : "";
+      }).filter(Boolean).join(" · ");
+      battleNote = `<div style="margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--acc);background:rgba(244,63,94,.1);font-size:13px;">
+        ⚔️ <b>${L("好友向你发起了品味 Battle！")}</b><div style="opacity:.85;margin-top:3px;">${L("对方选择抢先看")}：${sample}</div>
+      </div>`;
+    }
+
+    $("wizCard").innerHTML = `
+      <div class="wiz-deco"></div>
+      <div class="wiz-top">
+        <div>
+          <div class="wiz-title">${L("只能留一个")} · 1980–2026</div>
+          <div style="font-size:11px;letter-spacing:3px;opacity:.65;margin-top:4px;">${L(T.label)} · ${T.en}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;z-index:2;">
+          ${themeBtns}
+          <button class="mbtn" id="wizLangBtn">${uiLang === "tw" ? "简" : "繁"}</button>
+        </div>
       </div>
-      <button class="btn main" id="wStartBtn">${L("开始挑战 ➡️")}</button>
-    </div>
-  `);
-  for (const b of $("mbody").querySelectorAll("[data-wcat]")) b.onclick = () => {
-    tmpCat = b.dataset.wcat;
-    $("mbody").querySelectorAll("[data-wcat]").forEach(x => x.classList.toggle("on", x === b));
-  };
-  for (const b of $("mbody").querySelectorAll("[data-wera]")) b.onclick = () => {
-    tmpEra = b.dataset.wera;
-    $("mbody").querySelectorAll("[data-wera]").forEach(x => x.classList.toggle("on", x === b));
-  };
-  $("wCnt10").onclick = () => { tmpCnt = "10"; $("wCnt10").classList.add("on"); $("wCnt5").classList.remove("on"); };
-  $("wCnt5").onclick = () => { tmpCnt = "5"; $("wCnt5").classList.add("on"); $("wCnt10").classList.remove("on"); };
-  $("wStartBtn").onclick = () => {
-    curCat = tmpCat; fEra = tmpEra; fCount = tmpCnt;
-    fRegion = "all"; fGenre = "all";
-    ls("so_cat", curCat); ls("so_era", fEra); ls("so_cnt", fCount);
-    closeModal(); switchChannel();
-  };
+      <p class="wiz-sub">${L(T.tag)}。${L("每年 10 选 1 决出你的年代挚爱，全网实时统计投票，中文歌支持盲盒逐首自动试听揭晓！")}</p>
+      ${battleNote}
+      <div class="wiz-sec">01 · ${L("选择挑战分类")}</div>
+      <div class="wiz-cats">${catCards}</div>
+      <div class="wiz-sec">02 · ${L("选择年代跨度（固定 10 选 1）")}</div>
+      <div class="wiz-eras">${eraCards}</div>
+      <button class="wiz-go" id="wizGoBtn">✨ ${battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅")} ➡️</button>
+    `;
+
+    for (const b of $("wizCard").querySelectorAll("[data-wt]")) b.onclick = () => {
+      design = b.dataset.wt; ls("so_design", design); playSfx("pick"); drawWiz(); renderNav();
+    };
+    $("wizLangBtn").onclick = () => {
+      if (uiLang === "cn") { if (!window.OpenCC) { toast("繁体组件加载中，请稍后再试"); return; } uiLang = "tw"; }
+      else uiLang = "cn";
+      ls("so_lang", uiLang); drawWiz(); renderNav();
+    };
+    for (const b of $("wizCard").querySelectorAll("[data-wc]")) b.onclick = () => {
+      tmpCat = b.dataset.wc; playSfx("pick");
+      $("wizCard").querySelectorAll("[data-wc]").forEach(x => x.classList.toggle("on", x === b));
+    };
+    for (const b of $("wizCard").querySelectorAll("[data-we]")) b.onclick = () => {
+      tmpEra = b.dataset.we; playSfx("pick");
+      $("wizCard").querySelectorAll("[data-we]").forEach(x => x.classList.toggle("on", x === b));
+    };
+    $("wizGoBtn").onclick = () => {
+      playSfx("confirm");
+      const rc = $("wizGoBtn").getBoundingClientRect();
+      if (design === "b") burst(rc.left + rc.width / 2, rc.top + rc.height / 2);
+
+      curCat = tmpCat; fEra = tmpEra; fGenre = "all";
+      ls("so_cat", curCat); ls("so_era", fEra);
+
+      if (battleMode && FRIEND_BATTLE) {
+        pausedAfterVote = false;
+        S = { round: 0, picks: {} };
+        persist();
+      } else {
+        S = loadState();
+      }
+      ROUNDS = buildRounds();
+      if (S.round < 0) S.round = 0;
+      sel = null;
+      view = S.round >= ROUNDS.length ? "result" : "play";
+
+      ov.classList.add("exiting");
+      setTimeout(() => {
+        ov.hidden = true;
+        ov.classList.remove("exiting");
+        $("stage").classList.remove("entering");
+        render(false);
+      }, 520);
+    };
+  }
+  drawWiz();
 }
 
 async function openRankings(tab = curRankTab) {
   curRankTab = tab;
   const cl = sb();
   const tabsHtml = `
-    <div class="rank-tabs">
-      <button class="rtab ${tab === "save" ? "on" : ""}" onclick="openRankings('save')">📊 ${L("年度保留总榜")}</button>
-      <button class="rtab ${tab === "dm" ? "on" : ""}" onclick="openRankings('dm')">⚔️ ${L("终极死斗冠军榜")}</button>
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="fchip ${tab === "save" ? "on" : ""}" onclick="openRankings('save')">📊 ${L("年度保留总榜")}</button>
+      <button class="fchip ${tab === "dm" ? "on" : ""}" onclick="openRankings('dm')">⚔️ ${L("终极死斗冠军榜")}</button>
     </div>`;
 
   if (!cl) { openModal(`<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">${L("请先在 app.js 填入 Supabase 密钥。")}</div>`); return; }
   openModal(`<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">${L("正在加载全球真实投票...")}</div>`);
 
   let q = cl.from("work_votes").select("*").eq("category", curCat);
-  if (fRegion !== "all") q = q.eq("region", fRegion);
   if (tab === "dm") q = q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).order("save_count", { ascending: false }).limit(25);
   else q = q.order("save_count", { ascending: false }).limit(25);
 
@@ -953,7 +1037,7 @@ async function openRankings(tab = curRankTab) {
     const meta = ITEMS_BY_ID[row.dataset.rid];
     if (!meta) continue;
     row.onclick = () => {
-      if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, meta); }
+      if (curCat === "music") { seqActive = false; if (playingEl === row) stopAudio(); else playSong(row, meta, false); }
       else openTrailer(meta, row.dataset.ry);
     };
   }
@@ -964,7 +1048,7 @@ function openJump() {
   const btns = ROUNDS.map((rr, i) => `<button class="ybtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${rr.y}</button>`).join("");
   openModal(`<h3>📅 ${L("选择年份")}</h3><div class="ygrid">${btns}</div>`);
   for (const b of $("mbody").querySelectorAll(".ybtn")) b.onclick = () => {
-    pausedAfterVote = false; S.round = +b.dataset.i; persist(); sel = null; stopAudio(); closeModal(); render(false);
+    pausedAfterVote = false; stopAudio(); S.round = +b.dataset.i; persist(); sel = null; closeModal(); render(false);
   };
 }
 
@@ -994,9 +1078,7 @@ async function exportSharePoster(champ) {
   const g = ctx.createLinearGradient(0, 0, 1080, 1920);
   g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
-
-  ctx.strokeStyle = pal.border; ctx.lineWidth = 4;
-  ctx.strokeRect(36, 36, 1008, 1848);
+  ctx.strokeStyle = pal.border; ctx.lineWidth = 4; ctx.strokeRect(36, 36, 1008, 1848);
 
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
@@ -1005,11 +1087,10 @@ async function exportSharePoster(champ) {
   ctx.fillStyle = pal.ac; ctx.font = "bold 34px sans-serif";
   ctx.fillText(`${L("只能留一个")} · ${catName}`, 76, 114);
   ctx.fillStyle = pal.muted; ctx.font = "26px sans-serif";
-  ctx.fillText(`${L(THEMES[design].label)} · ${eraMeta[2]}–${eraMeta[3]} · ${L(fCount + "选1")}`, 76, 158);
+  ctx.fillText(`${L(THEMES[design].label)} · ${eraMeta[3]}–${eraMeta[4]} · 10选1`, 76, 158);
 
   ctx.fillStyle = pal.card; ctx.strokeStyle = pal.ac; ctx.lineWidth = 3;
   ctx.fillRect(72, 198, 936, 360); ctx.strokeRect(72, 198, 936, 360);
-
   ctx.fillStyle = pal.ac2; ctx.font = "bold 28px sans-serif";
   ctx.fillText(champ ? `🏆 ${L("终极死斗唯一冠军")}` : `✨ ${L("我的年度代表作")}`, 108, 256);
 
@@ -1024,15 +1105,10 @@ async function exportSharePoster(champ) {
 
   ctx.fillStyle = pal.card; ctx.strokeStyle = pal.border; ctx.lineWidth = 2;
   ctx.fillRect(72, 588, 936, 250); ctx.strokeRect(72, 588, 936, 250);
-
   ctx.fillStyle = pal.fg; ctx.font = "bold 30px sans-serif";
   ctx.fillText(`📊 ${L("文化基因成分")}`, 108, 646);
 
-  const bars = [
-    [L("含港量"), stats.regPct.HK, pal.ac],
-    [L("含台量"), stats.regPct.TW, pal.ac2],
-    [L("含陆量"), stats.regPct.CN, "#10b981"]
-  ];
+  const bars = [[L("含港量"), stats.regPct.HK, pal.ac], [L("含台量"), stats.regPct.TW, pal.ac2], [L("含陆量"), stats.regPct.CN, "#10b981"]];
   bars.forEach(([label, pct, col], idx) => {
     const x = 108 + idx * 296;
     ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
@@ -1081,18 +1157,14 @@ function fallbackCopy(t) { const a = document.createElement("textarea"); a.value
 function copyText(t) { navigator.clipboard?.writeText(t).then(() => toast(L("已复制"))).catch(() => fallbackCopy(t)) || fallbackCopy(t); }
 
 $("saveBtn").onclick = doSave;
-$("fastBtn").onclick = () => { timers.forEach(clearTimeout); timers = []; [...$("grid").children].forEach(c => c.classList.add("show")); revealed = $("grid").children.length; upd(); };
+$("fastBtn").onclick = fastRevealAll;
 $("jumpBtn").onclick = openJump;
-$("jukeBtn").onclick = () => {
-  if (muted) { toast(L("当前已静音，点右上角 🔇 开启声音")); return; }
-  if (juke) { juke = false; stopAudio(); $("jukeBtn").textContent = L("▶ 连续试听"); }
-  else { juke = true; $("jukeBtn").textContent = L("⏹ 停止试听"); jukePlay(0); }
-};
-$("newBtn").onclick = () => { if (confirm(L("清空本频道进度，重新开始？"))) { pausedAfterVote = false; S = { round: 0, picks: {}, seed: Math.floor(Math.random() * 100000) }; persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null; juke = false; stopAudio(); view = "play"; render(false); } };
+$("guideBtn").onclick = () => openWizard(false);
+$("newBtn").onclick = () => { if (confirm(L("清空本频道进度，重新开始？"))) { pausedAfterVote = false; stopAudio(); S = { round: 0, picks: {} }; persist(); ROUNDS = buildRounds(); sel = null; view = "play"; render(false); } };
 $("shareBtn").onclick = () => copyText("【" + L("只能留一个") + "】" + L("我的选择：") + "\n" + pickList().map(p => p.y + " 《" + itemTitle(p.s) + "》").join("\n"));
 $("posterBtn").onclick = () => exportSharePoster(null);
 $("champPosterBtn").onclick = () => exportSharePoster(dmChampion);
-$("againBtn").onclick = () => { pausedAfterVote = false; S = { round: 0, picks: {}, seed: Math.floor(Math.random() * 100000) }; persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null; view = "play"; render(false); };
+$("againBtn").onclick = () => { pausedAfterVote = false; stopAudio(); S = { round: 0, picks: {} }; persist(); ROUNDS = buildRounds(); sel = null; view = "play"; render(false); };
 $("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
 $("dmNavBtn").onclick = () => {
   const list = pickList();
@@ -1109,17 +1181,17 @@ $("langBtn").onclick = () => {
 };
 $("muteBtn").onclick = () => {
   muted = !muted; au.muted = muted; ls("so_mute", muted ? "1" : "0");
-  if (muted) { juke = false; stopAudio(); if (view === "play") $("jukeBtn").textContent = L("▶ 连续试听"); }
+  if (muted) stopAudio();
   renderNav();
 };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeModal(); return; }
-  if (!$("modal").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (!$("wizardOverlay").hidden || !$("modal").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
 
   if (view === "play") {
-    const cards = [...$("grid").children];
+    const cards = [...$("grid").children].filter(c => !c.hidden);
     if (e.key >= "1" && e.key <= "9") {
       const idx = Number(e.key) - 1;
       if (cards[idx]) cards[idx].click();
@@ -1129,14 +1201,14 @@ document.addEventListener("keydown", e => {
       if (!$("saveBtn").disabled) $("saveBtn").click();
     } else if (e.key === " " && curCat === "music") {
       e.preventDefault();
-      if (sel != null && cards[sel]) {
+      if (sel != null && $("grid").children[sel] && !$("grid").children[sel].hidden) {
         const it = ROUNDS[S.round]?.items[sel];
-        if (it) { if (playingEl === cards[sel]) stopAudio(); else playSong(cards[sel], it); }
+        if (it) { seqActive = false; if (playingEl === $("grid").children[sel]) stopAudio(); else playSong($("grid").children[sel], it, false); }
       }
     } else if (e.key === "ArrowLeft") {
-      if (S.round > 0) { pausedAfterVote = false; S.round--; persist(); sel = null; stopAudio(); render(false); }
+      if (S.round > 0) { pausedAfterVote = false; stopAudio(); S.round--; persist(); sel = null; render(false); }
     } else if (e.key === "ArrowRight") {
-      if (S.round + 1 < ROUNDS.length) { pausedAfterVote = false; S.round++; persist(); sel = null; stopAudio(); render(false); }
+      if (S.round + 1 < ROUNDS.length) { pausedAfterVote = false; stopAudio(); S.round++; persist(); sel = null; render(false); }
     }
   } else if (view === "dm") {
     const cards = [...$("dmGrid").children];
@@ -1145,40 +1217,14 @@ document.addEventListener("keydown", e => {
   }
 });
 
-function openBattleIntroModal() {
-  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const sampleYears = Object.keys(FRIEND_BATTLE.picks).sort().slice(0, 3);
-  const teaser = sampleYears.map(y => {
-    const it = ITEMS_BY_ID[FRIEND_BATTLE.picks[y]];
-    return it ? `<li>${y}：《${itemTitle(it)}》</li>` : "";
-  }).join("");
-
-  openModal(`
-    <h3>⚔️ ${L("好友向你发起了品味 Battle！")}</h3>
-    <div class="note">${L("挑战赛道")}：<b>${uiLang === "tw" ? catMeta.tc : catMeta.sc}</b> · ${Object.keys(FRIEND_BATTLE.picks).length} ${L("个年份已就位")}</div>
-    <ul style="margin:10px 0 14px 18px;font-size:13.5px;line-height:1.8;">${teaser}</ul>
-    <div class="controls" style="justify-content:flex-end;margin-bottom:0;">
-      <button class="btn" id="btKeepBtn">${L("保留我现有进度对比")}</button>
-      <button class="btn main" id="btFreshBtn">${L("全新开局接招")} ➡️</button>
-    </div>
-  `);
-  $("btKeepBtn").onclick = () => closeModal();
-  $("btFreshBtn").onclick = () => {
-    pausedAfterVote = false;
-    S = { round: 0, picks: {}, seed: FRIEND_BATTLE.seed || Math.floor(Math.random() * 100000) };
-    persist(); ROUNDS = buildRounds(S.seed, S.picks); sel = null;
-    closeModal(); view = "play"; render(false);
-  };
-}
-
 (async () => {
   try {
-    const tr = await fetch("./data/trivia.json?v=16", { cache: "no-store" });
+    const tr = await fetch("./data/trivia.json?v=17", { cache: "no-store" });
     if (tr.ok) TRIVIA = await tr.json();
   } catch {}
   for (const c of CATS) {
     try {
-      const r = await fetch(`./data/${c.id}.json?v=16`, { cache: "no-store" });
+      const r = await fetch(`./data/${c.id}.json?v=17`, { cache: "no-store" });
       if (r.ok) {
         CATALOGS[c.id] = await r.json();
         Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -1187,21 +1233,13 @@ function openBattleIntroModal() {
   }
 
   if (FRIEND_BATTLE) {
-    curCat = FRIEND_BATTLE.cat; fEra = FRIEND_BATTLE.era; fCount = FRIEND_BATTLE.cnt;
-    fRegion = "all"; fGenre = "all";
+    curCat = FRIEND_BATTLE.cat; fEra = FRIEND_BATTLE.era; fGenre = "all";
   }
 
   S = loadState();
-  if (FRIEND_BATTLE?.seed) S.seed = FRIEND_BATTLE.seed;
-  ROUNDS = buildRounds(S.seed, S.picks);
+  ROUNDS = buildRounds();
   if (S.round < 0) S.round = 0;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
-
-  if (FRIEND_BATTLE) {
-    openBattleIntroModal();
-  } else if (!ls("so_welcomed_v2")) {
-    ls("so_welcomed_v2", "1");
-    openWelcomeModal();
-  }
+  openWizard(!!FRIEND_BATTLE);
 })();
