@@ -33,10 +33,10 @@ const $ = id => document.getElementById(id);
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
 
 let design = ls("so_design") || "a"; if (!THEMES[design]) design = "a";
-let uiLang = ls("so_lang") || "cn", conv = null;
+let uiLang = ls("so_lang") || "cn", conv = null, convToCn = null;
 let muted = ls("so_mute") === "1";
 let curCat = ls("so_cat") || "music"; if (!CATS.some(c => c.id === curCat)) curCat = "music";
-let fGenre = "all";
+let fGenre = ls("so_genre") || "all";
 let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "all";
 
 let CATALOGS = {}, ITEMS_BY_ID = {}, TRIVIA = {};
@@ -71,13 +71,39 @@ function buildBattleUrl() {
   return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
 }
 
+/* 简繁转换 & 清洗“简体 / 繁體”重复人名 */
 function L(s) {
   if (!s) return "";
   if (uiLang !== "tw" || !window.OpenCC) return s;
   try { conv = conv || OpenCC.Converter({ from:"cn", to:"tw" }); return conv(s); } catch { return s; }
 }
-function itemTitle(it) { return uiLang === "tw" ? (it.tc || L(it.sc)) : it.sc; }
-function itemCreator(it) { return L(it.creator || ""); }
+function toCn(s) {
+  if (!s || !window.OpenCC) return s;
+  try { convToCn = convToCn || OpenCC.Converter({ from:"t", to:"cn" }); return convToCn(s); } catch { return s; }
+}
+function isBadTc(sc, tc) {
+  if (!tc) return true;
+  if (/[\u3040-\u30ff]/.test(tc)) return true;
+  if (/[\u4e00-\u9fa5]/.test(sc) && /^[A-Za-z0-9\s:,'".!?&-]+$/.test(tc)) return true;
+  return false;
+}
+function itemTitle(it) {
+  if (uiLang === "tw") {
+    return (!isBadTc(it.sc, it.tc) && it.tc) ? it.tc : L(it.sc);
+  }
+  return it.sc;
+}
+function itemCreator(it) {
+  const raw = (it.creator || "").trim();
+  if (!raw) return "";
+  const parts = raw.split(/\s*\/\s*/);
+  // 若检测到“张学友 / 張學友”同一个人简繁双写，只显示当前语言对应的一份
+  if (parts.length === 2 && toCn(parts[0]) === toCn(parts[1])) {
+    return uiLang === "tw" ? L(parts[1]) : parts[0];
+  }
+  return L(raw);
+}
+
 function brandHTML() { return BRAND.map((c, i) => `<span class="${i === 1 || i === 3 ? "hl" : ""}">${L(c)}</span>`).join("") + `<span class="hl">${L("个")}</span>`; }
 function cnYear(y) { return /^\d{4}$/.test(y) ? y.replace(/\d/g, d => "〇一二三四五六七八九"[d]) : "经典"; }
 function hash(s) { let h = 0; for (const c of (s || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
@@ -88,7 +114,7 @@ function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
 let _actx = null;
 function playSfx(kind) {
   if (muted) return;
-  if (kind === "pick" && !au.paused) return; 
+  if (kind === "pick" && !au.paused) return;
   try {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
@@ -199,6 +225,7 @@ function showTriviaFor(it, year) {
   }
 }
 
+/* 音乐播放 & 逐首盲盒揭晓 */
 function stopAudio(keepSeq = false) {
   clearTimeout(seqSkipTimer);
   if (!keepSeq) seqActive = false;
@@ -356,6 +383,7 @@ function openTrailer(it, year) {
   `);
 }
 
+/* 霓虹烟花 */
 const fx = $("fx"), fctx = fx.getContext("2d"); let parts = [], fxRun = false;
 function sizeFx() { const d = Math.min(window.devicePixelRatio || 1, 2); fx.width = innerWidth * d; fx.height = innerHeight * d; fctx.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener("resize", sizeFx); sizeFx();
@@ -437,65 +465,26 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
   return el;
 }
 
+/* 极简导航栏：无任何可变设置 */
 function renderNav() {
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+  const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
+  const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
+  const genreLabel = (GENRES_BY_CAT[curCat] || []).find(g => g[0] === fGenre)?.[1] || "全部";
+
   document.body.dataset.design = design;
   $("brandMark").textContent = L(catMeta.mark);
   $("brandtxt").innerHTML = brandHTML();
-
-  $("catTabs").innerHTML = CATS.map(c =>
-    `<button class="cbtn ${c.id === curCat ? "on" : ""}" data-cat="${c.id}">${c.icon} ${uiLang === "tw" ? c.tc : c.sc}</button>`
-  ).join("");
-  for (const b of $("catTabs").children) b.onclick = () => {
-    if (curCat === b.dataset.cat) return;
-    curCat = b.dataset.cat; ls("so_cat", curCat);
-    fGenre = "all"; switchChannel();
-  };
-
-  $("themes").innerHTML = Object.keys(THEMES).map(k =>
-    `<button class="tbtn ${k === design ? "on" : ""}" data-k="${k}"><i style="background:${THEMES[k].dot}"></i>${L(THEMES[k].short)}</button>`
-  ).join("");
-  for (const b of $("themes").querySelectorAll(".tbtn")) b.onclick = () => {
-    if (design === b.dataset.k) return;
-    design = b.dataset.k; ls("so_design", design); stopAudio(); render(true);
-    toast(L("已切换风格") + "：" + L(THEMES[design].label));
-  };
+  $("modeBadge").textContent = `${catMeta.icon} ${catName}${fGenre !== "all" ? " · " + L(genreLabel) : ""} · ${eraMeta[3]}–${eraMeta[4]}`;
 
   $("rankBtn").textContent = "🏆 " + L("榜单");
-  $("dmNavBtn").textContent = "⚔️ " + L("死斗");
+  $("dmNavBtn").textContent = "⚔️ " + L("决斗");
   $("langBtn").textContent = uiLang === "tw" ? "简" : "繁";
   $("muteBtn").textContent = muted ? "🔇" : "🔊";
 
-  const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
-  const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
   document.title = L("只能留一个") + " · " + catName + ` ${eraMeta[3]}–${eraMeta[4]}`;
   document.documentElement.lang = uiLang === "tw" ? "zh-Hant" : "zh-CN";
   $("footLine").textContent = L("只能留一个") + " · " + L(eraMeta[1]) + " · " + (sb() ? L("已连接全球实时投票") : L("本地模式"));
-}
-
-function renderFilters() {
-  $("genreLabel").textContent = L("类型");
-  $("genreChips").innerHTML = (GENRES_BY_CAT[curCat] || []).map(([k, n]) => `<button class="fchip ${k === fGenre ? "on" : ""}" data-k="${k}">${L(n)}</button>`).join("");
-  for (const b of $("genreChips").children) b.onclick = () => { if (fGenre === b.dataset.k) return; fGenre = b.dataset.k; switchChannel(); };
-
-  $("eraLabel").textContent = L("时代");
-  $("eraChips").innerHTML = ERAS.map(([k, n]) => `<button class="fchip ${k === fEra ? "on" : ""}" data-era="${k}">${L(n)}</button>`).join("");
-  for (const b of $("eraChips").children) b.onclick = () => {
-    if (fEra === b.dataset.era) return;
-    fEra = b.dataset.era; ls("so_era", fEra); switchChannel();
-    toast(L("已切换时代") + "：" + L(ERAS.find(e => e[0] === fEra)[1]));
-  };
-}
-
-function switchChannel() {
-  pausedAfterVote = false;
-  stopAudio();
-  S = loadState();
-  ROUNDS = buildRounds();
-  if (S.round < 0) S.round = 0;
-  sel = null;
-  view = S.round >= ROUNDS.length ? "result" : "play";
-  render(false);
 }
 
 function upd() {
@@ -519,7 +508,7 @@ async function renderPlay(instant) {
   const T = THEMES[design], r = ROUNDS[S.round];
   $("triviaBox").hidden = true;
   $("seqBanner").hidden = true;
-  if (!r) { $("grid").innerHTML = `<div class="note">${L("当前筛选下暂无作品，请换个类型或时代试试。")}</div>`; return; }
+  if (!r) { $("grid").innerHTML = `<div class="note">${L("当前设定下暂无作品，请刷新页面重新选择玩法。")}</div>`; return; }
 
   await fetchYearVotes(curCat, r.y);
   const pickedIdx = getPickedIndex(r);
@@ -553,7 +542,6 @@ async function renderPlay(instant) {
   if (showVotes && sel != null && r.items[sel]) showTriviaFor(r.items[sel], r.y);
 
   $("fastBtn").textContent = L("⏩ 快进揭晓");
-  $("jumpBtn").textContent = L("📅 跳转年份");
   $("newBtn").textContent = L("🔄 重置");
 
   $("strip").innerHTML = ROUNDS.map((rr, i) =>
@@ -562,7 +550,7 @@ async function renderPlay(instant) {
   for (const b of $("strip").children) b.onclick = () => {
     pausedAfterVote = false; stopAudio(); S.round = +b.dataset.i; persist(); sel = null; render(false);
   };
-  $("covnote").textContent = L("本频道共") + " " + ROUNDS.length + " " + L("个年份 · 每年固定 10 选 1");
+  $("covnote").textContent = L("本轮共") + " " + ROUNDS.length + " " + L("个年份 · 每年固定 10 选 1");
   upd();
 
   if (isSeqMusic) {
@@ -876,7 +864,7 @@ async function renderChamp() {
 }
 
 function render(instant) {
-  renderNav(); renderFilters();
+  renderNav();
   for (const v of ["play", "result", "dm", "champ"]) $(v).hidden = (v !== view);
   if (view === "play") renderPlay(instant);
   else if (view === "result") renderResult();
@@ -884,6 +872,10 @@ function render(instant) {
   else renderChamp();
 }
 
+/* =========================================================
+   唯一筛选入口：全屏主题开局向导（每次打开必弹出）
+========================================================= */
+let _drawWizRef = null;
 function openWizard(battleMode = false) {
   stopAudio();
   const ov = $("wizardOverlay");
@@ -893,6 +885,8 @@ function openWizard(battleMode = false) {
 
   let tmpCat = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
   let tmpEra = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.era : fEra;
+  let tmpGenre = battleMode && FRIEND_BATTLE ? "all" : fGenre;
+  if (!(GENRES_BY_CAT[tmpCat] || []).some(g => g[0] === tmpGenre)) tmpGenre = "all";
 
   function drawWiz() {
     document.body.dataset.design = design;
@@ -907,6 +901,10 @@ function openWizard(battleMode = false) {
         <small>${L(c.desc)}</small>
       </button>
     `).join("");
+
+    const genreChips = (GENRES_BY_CAT[tmpCat] || []).map(([k, n]) =>
+      `<button class="fchip ${k === tmpGenre ? "on" : ""}" data-wg="${k}">${L(n)}</button>`
+    ).join("");
 
     const eraCards = ERAS.map(([k, name, desc]) => `
       <button class="wopt ${k === tmpEra ? "on" : ""}" data-we="${k}">
@@ -938,11 +936,13 @@ function openWizard(battleMode = false) {
           <button class="mbtn" id="wizLangBtn">${uiLang === "tw" ? "简" : "繁"}</button>
         </div>
       </div>
-      <p class="wiz-sub">${L(T.tag)}。${L("每年 10 选 1 决出你的年代挚爱，全网实时统计投票，中文歌支持盲盒逐首自动试听揭晓！")}</p>
+      <p class="wiz-sub">${L(T.tag)}。${L("所有分类、流派与年代均在此处选定，进入主页后即刻专注挑战！")}</p>
       ${battleNote}
       <div class="wiz-sec">01 · ${L("选择挑战分类")}</div>
       <div class="wiz-cats">${catCards}</div>
-      <div class="wiz-sec">02 · ${L("选择年代跨度（固定 10 选 1）")}</div>
+      <div class="wiz-sec">02 · ${L("筛选流派 / 类型")}</div>
+      <div class="wiz-genres">${genreChips}</div>
+      <div class="wiz-sec">03 · ${L("选择年代跨度（固定 10 选 1）")}</div>
       <div class="wiz-eras">${eraCards}</div>
       <button class="wiz-go" id="wizGoBtn">✨ ${battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅")} ➡️</button>
     `;
@@ -951,13 +951,15 @@ function openWizard(battleMode = false) {
       design = b.dataset.wt; ls("so_design", design); playSfx("pick"); drawWiz(); renderNav();
     };
     $("wizLangBtn").onclick = () => {
-      if (uiLang === "cn") { if (!window.OpenCC) { toast("繁体组件加载中，请稍后再试"); return; } uiLang = "tw"; }
-      else uiLang = "cn";
+      uiLang = uiLang === "cn" ? "tw" : "cn";
       ls("so_lang", uiLang); drawWiz(); renderNav();
     };
     for (const b of $("wizCard").querySelectorAll("[data-wc]")) b.onclick = () => {
-      tmpCat = b.dataset.wc; playSfx("pick");
-      $("wizCard").querySelectorAll("[data-wc]").forEach(x => x.classList.toggle("on", x === b));
+      tmpCat = b.dataset.wc; tmpGenre = "all"; playSfx("pick"); drawWiz();
+    };
+    for (const b of $("wizCard").querySelectorAll("[data-wg]")) b.onclick = () => {
+      tmpGenre = b.dataset.wg; playSfx("pick");
+      $("wizCard").querySelectorAll("[data-wg]").forEach(x => x.classList.toggle("on", x === b));
     };
     for (const b of $("wizCard").querySelectorAll("[data-we]")) b.onclick = () => {
       tmpEra = b.dataset.we; playSfx("pick");
@@ -968,8 +970,8 @@ function openWizard(battleMode = false) {
       const rc = $("wizGoBtn").getBoundingClientRect();
       if (design === "b") burst(rc.left + rc.width / 2, rc.top + rc.height / 2);
 
-      curCat = tmpCat; fEra = tmpEra; fGenre = "all";
-      ls("so_cat", curCat); ls("so_era", fEra);
+      curCat = tmpCat; fGenre = tmpGenre; fEra = tmpEra;
+      ls("so_cat", curCat); ls("so_genre", fGenre); ls("so_era", fEra);
 
       if (battleMode && FRIEND_BATTLE) {
         pausedAfterVote = false;
@@ -992,6 +994,7 @@ function openWizard(battleMode = false) {
       }, 520);
     };
   }
+  _drawWizRef = drawWiz;
   drawWiz();
 }
 
@@ -1043,14 +1046,6 @@ async function openRankings(tab = curRankTab) {
   }
 }
 window.openRankings = openRankings;
-
-function openJump() {
-  const btns = ROUNDS.map((rr, i) => `<button class="ybtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${rr.y}</button>`).join("");
-  openModal(`<h3>📅 ${L("选择年份")}</h3><div class="ygrid">${btns}</div>`);
-  for (const b of $("mbody").querySelectorAll(".ybtn")) b.onclick = () => {
-    pausedAfterVote = false; stopAudio(); S.round = +b.dataset.i; persist(); sel = null; closeModal(); render(false);
-  };
-}
 
 async function exportSharePoster(champ) {
   const list = pickList();
@@ -1158,8 +1153,6 @@ function copyText(t) { navigator.clipboard?.writeText(t).then(() => toast(L("已
 
 $("saveBtn").onclick = doSave;
 $("fastBtn").onclick = fastRevealAll;
-$("jumpBtn").onclick = openJump;
-$("guideBtn").onclick = () => openWizard(false);
 $("newBtn").onclick = () => { if (confirm(L("清空本频道进度，重新开始？"))) { pausedAfterVote = false; stopAudio(); S = { round: 0, picks: {} }; persist(); ROUNDS = buildRounds(); sel = null; view = "play"; render(false); } };
 $("shareBtn").onclick = () => copyText("【" + L("只能留一个") + "】" + L("我的选择：") + "\n" + pickList().map(p => p.y + " 《" + itemTitle(p.s) + "》").join("\n"));
 $("posterBtn").onclick = () => exportSharePoster(null);
@@ -1168,16 +1161,17 @@ $("againBtn").onclick = () => { pausedAfterVote = false; stopAudio(); S = { roun
 $("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
 $("dmNavBtn").onclick = () => {
   const list = pickList();
-  if (list.length < 2) { toast(L("请至少先在 2 个年份留下作品，再开启死斗模式！")); return; }
+  if (list.length < 2) { toast(L("请至少先在 2 个年份留下作品，再开启决斗模式！")); return; }
   pausedAfterVote = false; stopAudio(); pool = list; dmTotal = pool.length; view = "dm"; render(false);
 };
 $("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
 $("backBtn").onclick = () => { stopAudio(); view = S.round < ROUNDS.length ? "play" : "result"; render(false); };
 $("rankBtn").onclick = () => openRankings("save");
 $("langBtn").onclick = () => {
-  if (uiLang === "cn") { if (!window.OpenCC) { toast("繁体组件加载中，请稍后再试"); return; } uiLang = "tw"; }
-  else uiLang = "cn";
-  ls("so_lang", uiLang); render(true);
+  uiLang = uiLang === "cn" ? "tw" : "cn";
+  ls("so_lang", uiLang);
+  render(true);
+  if (!$("wizardOverlay").hidden && _drawWizRef) _drawWizRef();
 };
 $("muteBtn").onclick = () => {
   muted = !muted; au.muted = muted; ls("so_mute", muted ? "1" : "0");
@@ -1219,12 +1213,12 @@ document.addEventListener("keydown", e => {
 
 (async () => {
   try {
-    const tr = await fetch("./data/trivia.json?v=17", { cache: "no-store" });
+    const tr = await fetch("./data/trivia.json?v=18", { cache: "no-store" });
     if (tr.ok) TRIVIA = await tr.json();
   } catch {}
   for (const c of CATS) {
     try {
-      const r = await fetch(`./data/${c.id}.json?v=17`, { cache: "no-store" });
+      const r = await fetch(`./data/${c.id}.json?v=18`, { cache: "no-store" });
       if (r.ok) {
         CATALOGS[c.id] = await r.json();
         Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
