@@ -1,5 +1,6 @@
 const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
 const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
+const TURNSTILE_SITE_KEY = "0x4AAAAAAGq7C5sdIPKc-E9uK4-LSB4RXyU".trim();
 
 const CATS = [
   { id: "music", sc: "中文歌", tc: "中文歌", icon: "🎵", desc: "盲盒逐首试听揭晓", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
@@ -51,9 +52,55 @@ let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "al
 let CATALOGS = {}, ITEMS_BY_ID = {}, TRIVIA = {};
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
 let seqActive = false, seqIdx = 0, seqSkipTimer = null;
-let votesMap = {}, dmChampion = null, curRankTab = "save", dmTotal = 0;
+let votesMap = {}, rankCache = {}, dmChampion = null, curRankTab = "save", dmTotal = 0;
 let au = new Audio(), playingEl = null, _sb = null;
 au.muted = muted;
+
+/* Cloudflare Turnstile 隐形发牌器 */
+let _tsWidgetId = null, _tsToken = "", _tsWaiters = [];
+function initTurnstile() {
+  if (!TURNSTILE_SITE_KEY || TURNSTILE_SITE_KEY.includes("在这里填入") || !window.turnstile || _tsWidgetId !== null) return;
+  try {
+    _tsWidgetId = window.turnstile.render("#cfTurnstile", {
+      sitekey: TURNSTILE_SITE_KEY,
+      appearance: "interaction-only",
+      callback: (tok) => {
+        _tsToken = tok;
+        while (_tsWaiters.length) _tsWaiters.shift()(tok);
+      },
+      "expired-callback": () => {
+        _tsToken = "";
+        try { window.turnstile.reset(_tsWidgetId); } catch {}
+      },
+      "error-callback": () => {
+        _tsToken = "";
+        while (_tsWaiters.length) _tsWaiters.shift()("");
+      }
+    });
+  } catch {}
+}
+
+function consumeTurnstileToken() {
+  return new Promise((resolve) => {
+    if (!TURNSTILE_SITE_KEY || TURNSTILE_SITE_KEY.includes("在这里填入")) { resolve(""); return; }
+    initTurnstile();
+    if (_tsToken) {
+      const tok = _tsToken; _tsToken = "";
+      try { window.turnstile.reset(_tsWidgetId); } catch {}
+      resolve(tok);
+      return;
+    }
+    const timer = setTimeout(() => resolve(""), 7000);
+    _tsWaiters.push((tok) => {
+      clearTimeout(timer);
+      if (tok) {
+        _tsToken = "";
+        try { window.turnstile.reset(_tsWidgetId); } catch {}
+      }
+      resolve(tok);
+    });
+  });
+}
 
 function parseBattleParam() {
   try {
@@ -155,11 +202,10 @@ function playSfx(kind) {
   } catch {}
 }
 
-/* 按需懒加载分类数据，提升首屏速度 */
 async function ensureCatalogLoaded(cat) {
   if (CATALOGS[cat]) return;
   try {
-    const r = await fetch(`./data/${cat}.json?v=20`, { cache: "no-store" });
+    const r = await fetch(`./data/${cat}.json?v=21`, { cache: "no-store" });
     if (r.ok) {
       CATALOGS[cat] = await r.json();
       Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -181,15 +227,24 @@ async function fetchYearVotes(cat, year) {
   if (data) data.forEach(d => { votesMap[`${cat}_${year}_${d.item_id}`] = d; });
 }
 
+/* 通过安全 Edge Function 安检门提交投票 */
 async function sendVote(cat, year, item, isDm = false) {
   const cl = sb(); if (!cl) return;
-  const { error } = await cl.rpc("record_saveone_vote", {
-    p_item_id: item.id, p_category: cat, p_year: Number(year),
-    p_title: item.sc, p_region: item.region, p_genre: item.genre,
-    p_is_dm: isDm, p_voter_id: voterId
+  const turnstileToken = await consumeTurnstileToken();
+  const { data, error } = await cl.functions.invoke("vote", {
+    body: {
+      item_id: item.id, category: cat, year: Number(year),
+      title: item.sc, region: item.region, genre: item.genre,
+      is_dm: isDm, voter_id: voterId, turnstileToken
+    }
   });
-  if (error) toast("❌ " + error.message);
-  else await fetchYearVotes(cat, year);
+  if (error || data?.error) {
+    toast("❌ " + (data?.error || error?.message || "投票验证失败"));
+  } else {
+    delete rankCache[`${cat}_save`];
+    delete rankCache[`${cat}_dm`];
+    await fetchYearVotes(cat, year);
+  }
 }
 
 function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}`; }
@@ -246,7 +301,6 @@ function showTriviaFor(it, year) {
   }
 }
 
-/* 音乐播放 & 盲盒进度条 + ⏭ 跳到下一首 */
 function stopAudio(keepSeq = false) {
   clearTimeout(seqSkipTimer);
   if (!keepSeq) seqActive = false;
@@ -432,7 +486,6 @@ function openTrailer(it, year) {
   `);
 }
 
-/* 霓虹烟花 */
 const fx = $("fx"), fctx = fx.getContext("2d"); let parts = [], fxRun = false;
 function sizeFx() { const d = Math.min(window.devicePixelRatio || 1, 2); fx.width = innerWidth * d; fx.height = innerHeight * d; fctx.setTransform(d, 0, 0, d, 0, 0); }
 addEventListener("resize", sizeFx); sizeFx();
@@ -1000,7 +1053,7 @@ function openWizard(battleMode = false) {
     };
     for (const b of $("wizCard").querySelectorAll("[data-wc]")) b.onclick = () => {
       tmpCat = b.dataset.wc; tmpGenre = "all"; playSfx("pick");
-      ensureCatalogLoaded(tmpCat); // 后台静默预加载所选分类
+      ensureCatalogLoaded(tmpCat);
       drawWiz();
     };
     for (const b of $("wizCard").querySelectorAll("[data-wg]")) b.onclick = () => {
@@ -1013,6 +1066,7 @@ function openWizard(battleMode = false) {
     };
     $("wizGoBtn").onclick = async () => {
       playSfx("confirm");
+      initTurnstile();
       const rc = $("wizGoBtn").getBoundingClientRect();
       if (design === "b") burst(rc.left + rc.width / 2, rc.top + rc.height / 2);
 
@@ -1047,7 +1101,7 @@ function openWizard(battleMode = false) {
   drawWiz();
 }
 
-/* 排行榜（无任何内联 onclick，严格符合 CSP） */
+/* 排行榜带 60 秒内存缓存，防止连续点击耗尽数据库流量 */
 async function openRankings(tab = curRankTab) {
   curRankTab = tab;
   await ensureCatalogLoaded(curCat);
@@ -1059,23 +1113,30 @@ async function openRankings(tab = curRankTab) {
     </div>`;
 
   const bindTabs = () => {
-    for (const tb of $("mbody").querySelectorAll("[data-rtab]")) {
-      tb.onclick = () => openRankings(tb.dataset.rtab);
-    }
+    for (const tb of $("mbody").querySelectorAll("[data-rtab]")) tb.onclick = () => openRankings(tb.dataset.rtab);
   };
 
   if (!cl) { openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("请先在 app.js 填入 Supabase 密钥。"))}</div>`); bindTabs(); return; }
-  openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("正在加载全球真实投票..."))}</div>`);
-  bindTabs();
 
-  let q = cl.from("work_votes").select("*").eq("category", curCat);
-  if (tab === "dm") q = q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).order("save_count", { ascending: false }).limit(25);
-  else q = q.order("save_count", { ascending: false }).limit(25);
+  const ck = `${curCat}_${tab}`;
+  let data = null;
+  if (rankCache[ck] && Date.now() - rankCache[ck].t < 60000) {
+    data = rankCache[ck].d;
+  } else {
+    openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("正在加载全球真实投票..."))}</div>`);
+    bindTabs();
 
-  const { data, error } = await q;
-  if (error) { $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">❌ ${escHtml(error.message)}</div>`; bindTabs(); return; }
+    let q = cl.from("work_votes").select("*").eq("category", curCat);
+    if (tab === "dm") q = q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).order("save_count", { ascending: false }).limit(25);
+    else q = q.order("save_count", { ascending: false }).limit(25);
 
-  const rows = (data || []).map((it, idx) => {
+    const res = await q;
+    if (res.error) { $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">❌ ${escHtml(res.error.message)}</div>`; bindTabs(); return; }
+    data = res.data || [];
+    rankCache[ck] = { t: Date.now(), d: data };
+  }
+
+  const rows = data.map((it, idx) => {
     const meta = ITEMS_BY_ID[it.item_id];
     const title = meta ? itemTitle(meta) : L(it.title);
     const poster = meta?.poster || "";
@@ -1274,7 +1335,7 @@ document.addEventListener("keydown", e => {
   await Promise.all([
     (async () => {
       try {
-        const tr = await fetch("./data/trivia.json?v=20", { cache: "no-store" });
+        const tr = await fetch("./data/trivia.json?v=21", { cache: "no-store" });
         if (tr.ok) TRIVIA = await tr.json();
       } catch {}
     })(),
@@ -1290,5 +1351,6 @@ document.addEventListener("keydown", e => {
   if (S.round < 0) S.round = 0;
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
+  initTurnstile();
   openWizard(!!FRIEND_BATTLE);
 })();
