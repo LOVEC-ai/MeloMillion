@@ -105,7 +105,10 @@ function itemCreator(it) {
 }
 
 function brandHTML() { return BRAND.map((c, i) => `<span class="${i === 1 || i === 3 ? "hl" : ""}">${L(c)}</span>`).join("") + `<span class="hl">${L("个")}</span>`; }
-function cnYear(y) { return /^\d{4}$/.test(y) ? y.replace(/\d/g, d => "〇一二三四五六七八九"[d]) : "经典"; }
+function cnYear(y) {
+  const map = uiLang === "tw" ? "〇壹貳參肆伍陸柒捌玖" : "〇壹贰叁肆伍陆柒捌玖";
+  return /^\d{4}$/.test(y) ? y.replace(/\d/g, d => map[d]) : L("经典");
+}
 function hash(s) { let h = 0; for (const c of (s || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
 function openModal(h) { $("mbody").innerHTML = h; $("modal").hidden = false; }
