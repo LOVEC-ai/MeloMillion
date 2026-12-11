@@ -12,49 +12,57 @@ function splitBilingual(str) {
 
 function isBadTc(sc, tc) {
   if (!tc) return true;
-  if (/[\u3040-\u30ff]/.test(tc)) return true; // 含日文假名（如超新星フラッシュマン）
-  if (/[\u4e00-\u9fa5]/.test(sc) && /^[A-Za-z0-9\s:,'".!?&-]+$/.test(tc)) return true; // 纯英文译名
+  if (/[\u3040-\u30ff]/.test(tc)) return true;
+  if (/[\u4e00-\u9fa5]/.test(sc) && /^[A-Za-z0-9\s:,'".!?&-]+$/.test(tc)) return true;
   return false;
 }
 
-async function fetchItunesWithRetry(url) {
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await fetch(url);
+let itunesFailStreak = 0;
+let itunesDisabled = false;
+
+async function fetchItunesFast(title, creator, region) {
+  if (itunesDisabled) return null;
+  const cleanArtist = (creator || "").split("/")[0].split("|")[0].trim();
+  const country = region === "HK" ? "HK" : "TW";
+  const qText = cleanArtist && cleanArtist !== "群星" ? `${title} ${cleanArtist}` : title;
+  try {
+    const res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(qText)}&country=${country}&entity=song&limit=6`);
     if (res.status === 429 || res.status === 403) {
-      console.log(`iTunes rate limited (${res.status}), waiting 30s...`);
-      await sleep(30000);
-      continue;
+      itunesFailStreak++;
+      if (itunesFailStreak >= 2) {
+        itunesDisabled = true;
+        console.log("iTunes rate-limited, switching remaining covers to Deezer fast mode.");
+      }
+      return null;
     }
     if (!res.ok) return null;
-    return await res.json();
+    itunesFailStreak = 0;
+    const data = await res.json();
+    const results = (data?.results || []).filter((x) => x.previewUrl);
+    if (!results.length) return null;
+    const studio = results.find((x) => !/live|演唱/i.test(x.collectionName || "") && (cleanArtist === "群星" || (x.artistName || "").includes(cleanArtist.slice(0, 2))));
+    const hit = studio || results[0];
+    return {
+      poster: (hit.artworkUrl100 || "").replace("100x100", "600x600"),
+      previewUrl: hit.previewUrl
+    };
+  } catch {
+    return null;
   }
-  return null;
 }
 
-async function fetchItunes(title, creator, region) {
+async function fetchDeezerCover(title, creator) {
   const cleanArtist = (creator || "").split("/")[0].split("|")[0].trim();
-  const countries = region === "HK" ? ["HK", "TW", "US"] : ["TW", "HK", "US"];
-  for (const country of countries) {
-    const queries = cleanArtist && cleanArtist !== "群星" ? [`${title} ${cleanArtist}`, title] : [title];
-    for (const qText of queries) {
-      try {
-        const data = await fetchItunesWithRetry(`https://itunes.apple.com/search?term=${encodeURIComponent(qText)}&country=${country}&entity=song&limit=8`);
-        const results = (data?.results || []).filter((x) => x.previewUrl);
-        if (results.length) {
-          const studio = results.find((x) => !/live|演唱/i.test(x.collectionName || "") && (cleanArtist === "群星" || (x.artistName || "").includes(cleanArtist.slice(0, 2))));
-          const hit = studio || results.find((x) => cleanArtist === "群星" || (x.artistName || "").includes(cleanArtist.slice(0, 2))) || results[0];
-          if (hit?.previewUrl) {
-            return {
-              poster: (hit.artworkUrl100 || "").replace("100x100", "600x600"),
-              previewUrl: hit.previewUrl
-            };
-          }
-        }
-      } catch {}
-      await sleep(2200);
-    }
+  const q = cleanArtist && cleanArtist !== "群星" ? `${title} ${cleanArtist}` : title;
+  try {
+    const res = await fetch(`https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=5`);
+    if (!res.ok) return "";
+    const json = await res.json();
+    const hit = (json.data || []).find((x) => x.album?.cover_big || x.album?.cover_medium);
+    return hit?.album?.cover_big || hit?.album?.cover_medium || "";
+  } catch {
+    return "";
   }
-  return null;
 }
 
 function isChineseOrigin(r) {
@@ -84,7 +92,6 @@ async function searchTmdbEndpoint(endpoint, title, year, useStrictYear) {
   const json = await res.json();
   const chineseResults = (json.results || []).filter(isChineseOrigin);
   if (!chineseResults.length) return null;
-
   if (useStrictYear) return chineseResults[0];
 
   const targetYear = Number(year);
@@ -110,7 +117,7 @@ async function fetchTmdb(cat, title, year, genre) {
       for (const q of cleanFallbackQueries(title)) {
         hit = await searchTmdbEndpoint(primaryType, q, year, false);
         if (hit) break;
-        await sleep(80);
+        await sleep(60);
       }
     }
     if (!hit && cat === "animation") {
@@ -171,8 +178,6 @@ async function processCategory(cat) {
 
       const id = (!isArr && entry.id) ? entry.id : `${PREFIX[cat]}${year}_${idx + 1}`;
       const oldItem = (existing[year] || []).find((x) => x.id === id);
-
-      // 如果旧条目曾错配为日文/英文（例如新星错配），强制清空重抓
       const corruptedOld = oldItem && isBadTc(titleParts.sc, oldItem.tc);
 
       const item = {
@@ -188,14 +193,19 @@ async function processCategory(cat) {
       };
 
       if (cat === "music") {
-        if (!item.previewUrl || !item.poster) {
-          const info = await fetchItunes(item.sc, item.creator, item.region);
+        if (!item.previewUrl && !itunesDisabled) {
+          const info = await fetchItunesFast(item.sc, item.creator, item.region);
           if (info) {
-            if (info.poster) item.poster = info.poster;
+            if (info.poster && !item.poster) item.poster = info.poster;
             if (info.previewUrl) item.previewUrl = info.previewUrl;
           }
+          await sleep(1200);
         }
-        if (!item.previewUrl) missing.push(`[${cat} ${year}] ${item.sc} - ${item.creator}`);
+        if (!item.poster) {
+          item.poster = await fetchDeezerCover(item.sc, item.creator);
+          await sleep(180);
+        }
+        if (!item.poster) missing.push(`[${cat} ${year}] ${item.sc} - ${item.creator} (缺封面)`);
       } else {
         if (!item.poster || !item.trailerKey) {
           const info = await fetchTmdb(cat, item.sc, year, item.genre);
@@ -204,7 +214,7 @@ async function processCategory(cat) {
             if (info.tc && !isBadTc(item.sc, info.tc)) item.tc = info.tc;
             if (!item.trailerKey && info.trailerKey) item.trailerKey = info.trailerKey;
           }
-          await sleep(100);
+          await sleep(80);
         }
         if (!item.poster) missing.push(`[${cat} ${year}] ${item.sc} (缺海报)`);
       }
@@ -221,7 +231,8 @@ async function processCategory(cat) {
 
 (async () => {
   fs.writeFileSync("missing-report.txt", "", "utf8");
-  for (const cat of ["music", "movie", "tv", "animation"]) {
+  // 先跑影视动画（2分钟），最后跑音乐（3分钟），绝不阻塞！
+  for (const cat of ["movie", "tv", "animation", "music"]) {
     await processCategory(cat);
   }
   console.log("All done!");
