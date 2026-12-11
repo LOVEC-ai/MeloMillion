@@ -31,6 +31,15 @@ const BRAND = ["只","能","留","一"];
 
 const $ = id => document.getElementById(id);
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
+function escHtml(s) {
+  return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
+}
+
+let voterId = ls("so_voter");
+if (!voterId || voterId.length < 8) {
+  voterId = (crypto.randomUUID ? crypto.randomUUID() : "v_" + Math.random().toString(36).slice(2) + Date.now().toString(36));
+  ls("so_voter", voterId);
+}
 
 let design = ls("so_design") || "a"; if (!THEMES[design]) design = "a";
 let uiLang = ls("so_lang") || "cn", conv = null, convToCn = null;
@@ -53,7 +62,7 @@ function parseBattleParam() {
     const parts = raw.split(".");
     const cat = parts[0], era = parts[1] || "all";
     const pairsStr = parts.length >= 5 ? parts[4] : parts[3];
-    if (!cat || !pairsStr) return null;
+    if (!cat || !pairsStr || !CATS.some(c => c.id === cat)) return null;
     const picks = {};
     pairsStr.split(",").forEach(seg => {
       const [y, id] = seg.split(":");
@@ -71,7 +80,6 @@ function buildBattleUrl() {
   return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
 }
 
-/* 简繁转换 & 清洗“简体 / 繁體”重复人名 */
 function L(s) {
   if (!s) return "";
   if (uiLang !== "tw" || !window.OpenCC) return s;
@@ -88,16 +96,13 @@ function isBadTc(sc, tc) {
   return false;
 }
 function itemTitle(it) {
-  if (uiLang === "tw") {
-    return (!isBadTc(it.sc, it.tc) && it.tc) ? it.tc : L(it.sc);
-  }
+  if (uiLang === "tw") return (!isBadTc(it.sc, it.tc) && it.tc) ? it.tc : L(it.sc);
   return it.sc;
 }
 function itemCreator(it) {
   const raw = (it.creator || "").trim();
   if (!raw) return "";
   const parts = raw.split(/\s*\/\s*/);
-  // 若检测到“张学友 / 張學友”同一个人简繁双写，只显示当前语言对应的一份
   if (parts.length === 2 && toCn(parts[0]) === toCn(parts[1])) {
     return uiLang === "tw" ? L(parts[1]) : parts[0];
   }
@@ -150,6 +155,18 @@ function playSfx(kind) {
   } catch {}
 }
 
+/* 按需懒加载分类数据，提升首屏速度 */
+async function ensureCatalogLoaded(cat) {
+  if (CATALOGS[cat]) return;
+  try {
+    const r = await fetch(`./data/${cat}.json?v=20`, { cache: "no-store" });
+    if (r.ok) {
+      CATALOGS[cat] = await r.json();
+      Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
+    }
+  } catch {}
+}
+
 function sb() {
   try {
     if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY.includes("在这里填入") || !window.supabase) return null;
@@ -164,12 +181,12 @@ async function fetchYearVotes(cat, year) {
   if (data) data.forEach(d => { votesMap[`${cat}_${year}_${d.item_id}`] = d; });
 }
 
-async function sendVote(cat, year, item, oldItemId, isDm = false) {
+async function sendVote(cat, year, item, isDm = false) {
   const cl = sb(); if (!cl) return;
   const { error } = await cl.rpc("record_saveone_vote", {
     p_item_id: item.id, p_category: cat, p_year: Number(year),
     p_title: item.sc, p_region: item.region, p_genre: item.genre,
-    p_is_dm: isDm, p_old_item_id: oldItemId || null
+    p_is_dm: isDm, p_voter_id: voterId
   });
   if (error) toast("❌ " + error.message);
   else await fetchYearVotes(cat, year);
@@ -216,19 +233,20 @@ function showTriviaFor(it, year) {
     if (fItem) {
       const same = fid === it.id;
       battleHtml = `<div style="margin-bottom:8px;padding:8px 12px;border-radius:8px;background:${same ? "rgba(16,185,129,.16)" : "rgba(244,63,94,.16)"};font-weight:700;font-size:13px;">
-        ${same ? `🤝 ${L("默契！好友在这一年也救下了")}《${itemTitle(fItem)}》` : `💥 ${L("分歧！好友在这一年选的是")}《${itemTitle(fItem)}》`}
+        ${same ? `🤝 ${escHtml(L("默契！好友在这一年也救下了"))}《${escHtml(itemTitle(fItem))}》` : `💥 ${escHtml(L("分歧！好友在这一年选的是"))}《${escHtml(itemTitle(fItem))}》`}
       </div>`;
     }
   }
 
   if (TRIVIA[it.id]) {
-    box.innerHTML = `${battleHtml}<div class="tb-head">💡 ${L("作品冷知识")} · 《${itemTitle(it)}》</div><div>${L(TRIVIA[it.id])}</div>`;
+    box.innerHTML = `${battleHtml}<div class="tb-head">💡 ${escHtml(L("作品冷知识"))} · 《${escHtml(itemTitle(it))}》</div><div>${escHtml(L(TRIVIA[it.id]))}</div>`;
   } else {
-    box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${itemTitle(it)}》(${year})</div><div style="opacity:.8">${itemCreator(it) ? `${L("主创/演唱")}：${itemCreator(it)} · ` : ""}${L("经典代表作之一")}</div>`;
+    const cr = itemCreator(it);
+    box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${escHtml(itemTitle(it))}》(${escHtml(year)})</div><div style="opacity:.8">${cr ? `${escHtml(L("主创/演唱"))}：${escHtml(cr)} · ` : ""}${escHtml(L("经典代表作之一"))}</div>`;
   }
 }
 
-/* 音乐播放 & 逐首盲盒揭晓 */
+/* 音乐播放 & 盲盒进度条 + ⏭ 跳到下一首 */
 function stopAudio(keepSeq = false) {
   clearTimeout(seqSkipTimer);
   if (!keepSeq) seqActive = false;
@@ -273,7 +291,7 @@ async function playSong(el, it, fromSeq = false) {
   if (muted) {
     if (fromSeq) {
       seqActive = false;
-      updateSeqBanner(`🔇 ${L("当前已静音，请开启右上角声音后试听，或点击「快进揭晓」显示全部")}`);
+      updateSeqBanner(`🔇 ${escHtml(L("当前已静音，请开启右上角声音后试听，或点击「快进揭晓」显示全部"))}`, true, false);
     } else {
       toast(L("当前已静音，点右上角 🔇 开启声音"));
     }
@@ -302,7 +320,7 @@ async function playSong(el, it, fromSeq = false) {
     if (btn) btn.textContent = "▶";
     if (fromSeq) {
       seqActive = false;
-      updateSeqBanner(`▶ ${L("浏览器拦截了自动播放，请点击卡片左上角 ▶ 试听，或点「快进揭晓」")}`);
+      updateSeqBanner(`▶ ${escHtml(L("浏览器拦截了自动播放，请点击卡片左上角 ▶ 试听，或点「快进揭晓」"))}`, true, false);
     } else {
       toast(L("播放失败"));
     }
@@ -310,18 +328,44 @@ async function playSong(el, it, fromSeq = false) {
   }
 }
 
-function updateSeqBanner(html, show = true) {
+function updateSeqBanner(html, show = true, showControls = false) {
   const b = $("seqBanner");
   b.hidden = !show;
-  if (show) b.innerHTML = `<div class="seq-left"><span class="seq-dot"></span><span>${html}</span></div>`;
+  if (!show) return;
+  b.innerHTML = `
+    <div class="seq-top">
+      <div class="seq-left"><span class="seq-dot"></span><span>${html}</span></div>
+      ${showControls ? `
+        <div class="seq-right">
+          <span class="seq-time" id="seqTime">0:00 / 0:30</span>
+          <button class="seq-next" id="seqNextBtn">⏭ ${escHtml(L("下一首"))}</button>
+        </div>` : ""}
+    </div>
+    ${showControls ? `<div class="seq-prog"><div class="seq-fill" id="seqFill"></div></div>` : ""}
+  `;
+  const nb = $("seqNextBtn");
+  if (nb) nb.onclick = () => {
+    const nextIdx = seqIdx + 1;
+    stopAudio(true);
+    runMusicSequenceStep(nextIdx);
+  };
 }
+
+au.ontimeupdate = () => {
+  const fill = $("seqFill"), tm = $("seqTime");
+  if (!fill || !tm || !au.duration) return;
+  const pct = Math.min(100, Math.round((au.currentTime / au.duration) * 100));
+  fill.style.width = pct + "%";
+  const fmt = s => `0:${String(Math.floor(s)).padStart(2, "0")}`;
+  tm.textContent = `${fmt(au.currentTime)} / ${fmt(au.duration)}`;
+};
 
 async function runMusicSequenceStep(idx) {
   const r = ROUNDS[S.round];
   if (!seqActive || !r || curCat !== "music" || view !== "play") return;
   if (idx >= r.items.length) {
     seqActive = false;
-    updateSeqBanner(`✅ ${L("本年全部")} ${r.items.length} ${L("首歌已揭晓完毕，请选中你最想留下的一首！")}`);
+    updateSeqBanner(`✅ ${escHtml(L("本年全部"))} ${r.items.length} ${escHtml(L("首歌已揭晓完毕，请选中你最想留下的一首！"))}`, true, false);
     upd();
     return;
   }
@@ -337,13 +381,14 @@ async function runMusicSequenceStep(idx) {
   revealed = Math.max(revealed, idx + 1);
   upd();
 
-  updateSeqBanner(`${L("盲盒试听揭晓中")}：${L("第")} ${idx + 1} / ${r.items.length} ${L("首")} · 《${itemTitle(it)}》— ${itemCreator(it)}`);
+  const hasMore = idx + 1 < r.items.length;
+  updateSeqBanner(`${escHtml(L("盲盒试听揭晓中"))}：${escHtml(L("第"))} ${idx + 1} / ${r.items.length} ${escHtml(L("首"))} · 《${escHtml(itemTitle(it))}》— ${escHtml(itemCreator(it))}`, true, hasMore);
   const ok = await playSong(card, it, true);
   if (!seqActive) return;
 
   if (!ok && !muted) {
-    updateSeqBanner(`⏭ 《${itemTitle(it)}》${L("暂缺试听源，即将揭晓下一首...")}`);
-    seqSkipTimer = setTimeout(() => runMusicSequenceStep(idx + 1), 1500);
+    updateSeqBanner(`⏭ 《${escHtml(itemTitle(it))}》${escHtml(L("暂缺试听源，即将揭晓下一首..."))}`, true, false);
+    seqSkipTimer = setTimeout(() => runMusicSequenceStep(idx + 1), 1400);
   }
 }
 
@@ -365,23 +410,24 @@ function fastRevealAll() {
   cards.forEach(c => { c.hidden = false; c.classList.add("show"); });
   revealed = cards.length;
   if (curCat === "music") {
-    updateSeqBanner(`⏩ ${L("已快进揭晓全部")} ${cards.length} ${L("首歌曲，并已暂停播放（点击任意歌曲左上角 ▶ 可单独试听）")}`);
+    updateSeqBanner(`⏩ ${escHtml(L("已快进揭晓全部"))} ${cards.length} ${escHtml(L("首歌曲，并已暂停播放（点击任意歌曲左上角 ▶ 可单独试听）"))}`, true, false);
   }
   upd();
 }
 
 function openTrailer(it, year) {
-  const title = itemTitle(it);
+  const title = escHtml(itemTitle(it));
   const bili = `https://search.bilibili.com/all?keyword=${encodeURIComponent(it.sc + " 预告片")}`;
   const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(it.sc + " 预告片 trailer")}`;
+  const safeKey = /^[A-Za-z0-9_-]{6,20}$/.test(it.trailerKey || "") ? it.trailerKey : "";
   openModal(`
-    <h3>🎬 ${title} (${year})</h3>
-    ${it.trailerKey
-      ? `<iframe class="tframe" src="https://www.youtube.com/embed/${it.trailerKey}?autoplay=1" allowfullscreen></iframe>`
-      : `<div class="note">${L("暂未匹配到内置 YouTube 预告片，请点击下方直接搜索观看：")}</div>`}
+    <h3>🎬 ${title} (${escHtml(year)})</h3>
+    ${safeKey
+      ? `<iframe class="tframe" src="https://www.youtube.com/embed/${safeKey}?autoplay=1" allowfullscreen></iframe>`
+      : `<div class="note">${escHtml(L("暂未匹配到内置 YouTube 预告片，请点击下方直接搜索观看："))}</div>`}
     <div class="controls" style="margin-bottom:0;">
-      <a class="btn main" href="${bili}" target="_blank" rel="noopener">📺 ${L("B站看预告片")}</a>
-      <a class="btn" href="${yt}" target="_blank" rel="noopener">▶ ${L("YouTube 搜预告")}</a>
+      <a class="btn main" href="${bili}" target="_blank" rel="noopener">📺 ${escHtml(L("B站看预告片"))}</a>
+      <a class="btn" href="${yt}" target="_blank" rel="noopener">▶ ${escHtml(L("YouTube 搜预告"))}</a>
     </div>
   `);
 }
@@ -427,15 +473,15 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
       <div class="disc"></div>
       <span class="glyph">${emoji}</span>
       <div class="wave"><i></i><i></i><i></i><i></i><i></i></div>
-      <button class="play" aria-label="媒体">${curCat === "music" ? "▶" : "🎬 " + L("预告")}</button>
-      <span class="rtag">${ctx === "dm" ? `${year} · ` : ""}${L(regLabel)}</span>
-      <span class="seal">${L("留")}</span>
+      <button class="play" aria-label="媒体">${curCat === "music" ? "▶" : "🎬 " + escHtml(L("预告"))}</button>
+      <span class="rtag">${ctx === "dm" ? `${escHtml(year)} · ` : ""}${escHtml(L(regLabel))}</span>
+      <span class="seal">${escHtml(L("留"))}</span>
       <span class="lock">LOCK</span>
     </div>
     <div class="meta">
-      <b>${itemTitle(it)}</b>
-      <small>${itemCreator(it)}</small>
-      ${showVotes ? `<div class="vbar"><div class="vtrack"><div class="vfill" style="width:${pct}%"></div></div><div class="vtxt"><span>${pct}%</span><span>${vCount} ${L("票")}</span></div></div>` : ""}
+      <b>${escHtml(itemTitle(it))}</b>
+      <small>${escHtml(itemCreator(it))}</small>
+      ${showVotes ? `<div class="vbar"><div class="vtrack"><div class="vfill" style="width:${pct}%"></div></div><div class="vtxt"><span>${pct}%</span><span>${vCount} ${escHtml(L("票"))}</span></div></div>` : ""}
     </div>`;
 
   const cover = el.querySelector(".cover"), img = el.querySelector(".art");
@@ -468,7 +514,6 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
   return el;
 }
 
-/* 极简导航栏：无任何可变设置 */
 function renderNav() {
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
@@ -511,7 +556,7 @@ async function renderPlay(instant) {
   const T = THEMES[design], r = ROUNDS[S.round];
   $("triviaBox").hidden = true;
   $("seqBanner").hidden = true;
-  if (!r) { $("grid").innerHTML = `<div class="note">${L("当前设定下暂无作品，请刷新页面重新选择玩法。")}</div>`; return; }
+  if (!r) { $("grid").innerHTML = `<div class="note">${escHtml(L("当前设定下暂无作品，请刷新页面重新选择玩法。"))}</div>`; return; }
 
   await fetchYearVotes(curCat, r.y);
   const pickedIdx = getPickedIndex(r);
@@ -548,7 +593,7 @@ async function renderPlay(instant) {
   $("newBtn").textContent = L("🔄 重置");
 
   $("strip").innerHTML = ROUNDS.map((rr, i) =>
-    `<button class="sbtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${rr.y}${getPickedIndex(rr) != null ? " ✓" : ""}</button>`
+    `<button class="sbtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${escHtml(rr.y)}${getPickedIndex(rr) != null ? " ✓" : ""}</button>`
   ).join("");
   for (const b of $("strip").children) b.onclick = () => {
     pausedAfterVote = false; stopAudio(); S.round = +b.dataset.i; persist(); sel = null; render(false);
@@ -582,27 +627,27 @@ function computeDecadeTitle(list) {
 function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
   const titleTag = computeDecadeTitle(decadePicks);
   const rowsHtml = decadePicks.map(p => `
-    <div class="pickrow" data-hy="${p.y}" style="cursor:pointer;">
-      <div class="y">${p.y}</div>
-      ${p.s.poster ? `<img class="rart loaded" src="${p.s.poster}" alt=""/>` : ""}
-      <div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div>
+    <div class="pickrow" data-hy="${escHtml(p.y)}" style="cursor:pointer;">
+      <div class="y">${escHtml(p.y)}</div>
+      ${p.s.poster ? `<img class="rart loaded" src="${escHtml(p.s.poster)}" alt=""/>` : ""}
+      <div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div>
       <span style="font-size:12px;opacity:.7;">${curCat === "music" ? "▶" : "🎬"}</span>
     </div>
   `).join("");
 
   openModal(`
-    <h3>☕ ${L("中场休息")} · ${decadeStart}–${decadeEnd} ${L("十年结算")}</h3>
+    <h3>☕ ${escHtml(L("中场休息"))} · ${decadeStart}–${decadeEnd} ${escHtml(L("十年结算"))}</h3>
     <div style="margin:6px 0 12px;padding:10px 14px;border-radius:10px;border:1px solid var(--acc);background:rgba(245,158,11,.1);">
-      <div style="font-size:12px;opacity:.75;">${L("本十年你的品味称号")}</div>
-      <div style="font-size:18px;font-weight:900;color:var(--acc);margin-top:2px;">🏅 ${L(titleTag)}</div>
+      <div style="font-size:12px;opacity:.75;">${escHtml(L("本十年你的品味称号"))}</div>
+      <div style="font-size:18px;font-weight:900;color:var(--acc);margin-top:2px;">🏅 ${escHtml(L(titleTag))}</div>
     </div>
     <div style="max-height:42vh;overflow:auto;">${rowsHtml}</div>
     <div class="controls" style="justify-content:space-between;margin-bottom:0;">
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn" id="htDmBtn" ${decadePicks.length < 2 ? "disabled" : ""}>⚔️ ${L("先打一局十年小死斗")}</button>
-        <button class="btn" id="htCopyBtn">📋 ${L("复制这十年")}</button>
+        <button class="btn" id="htDmBtn" ${decadePicks.length < 2 ? "disabled" : ""}>⚔️ ${escHtml(L("先打一局十年小死斗"))}</button>
+        <button class="btn" id="htCopyBtn">📋 ${escHtml(L("复制这十年"))}</button>
       </div>
-      <button class="btn main" id="htNextBtn">${L("继续下一十年")} ➡️</button>
+      <button class="btn main" id="htNextBtn">${escHtml(L("继续下一十年"))} ➡️</button>
     </div>
   `);
 
@@ -653,7 +698,6 @@ async function doSave() {
   }
   if (saving || sel == null) return;
   const chosen = sel, item = r.items[chosen];
-  const oldItemId = oldIdx != null ? r.items[oldIdx]?.id : null;
   saving = true; stopAudio(); upd();
   const cards = [...$("grid").children];
   cards.forEach(c => { c.hidden = false; c.classList.add("show"); });
@@ -661,7 +705,7 @@ async function doSave() {
   playSfx("confirm");
   if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
 
-  await sendVote(curCat, r.y, item, oldItemId, false);
+  await sendVote(curCat, r.y, item, false);
   S.picks[r.y] = item.id;
   persist();
   saving = false;
@@ -728,22 +772,22 @@ async function renderResult() {
   if (list.length) {
     const statBox = document.createElement("div");
     statBox.style.cssText = "margin:10px 0 16px;padding:14px 16px;border-radius:14px;border:1px solid var(--acc);background:rgba(255,255,255,.03);";
-    statBox.innerHTML = `<div style="font-size:13px;opacity:.75;">${L("正在生成你的品味鉴定报告...")}</div>`;
+    statBox.innerHTML = `<div style="font-size:13px;opacity:.75;">${escHtml(L("正在生成你的品味鉴定报告..."))}</div>`;
     $("picks").appendChild(statBox);
 
     computeTasteStats(list).then(st => {
       statBox.innerHTML = `
-        <div style="font-size:12px;opacity:.72;">${L("专属品味鉴定")}</div>
-        <div style="font-size:19px;font-weight:900;color:var(--acc);margin:3px 0 10px;">🏅 ${L(st.title)}</div>
+        <div style="font-size:12px;opacity:.72;">${escHtml(L("专属品味鉴定"))}</div>
+        <div style="font-size:19px;font-weight:900;color:var(--acc);margin:3px 0 10px;">🏅 ${escHtml(L(st.title))}</div>
         <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px;">
-          <span>🇭🇰 ${L("含港量")} <b>${st.regPct.HK}%</b></span>
-          <span>🇹🇼 ${L("含台量")} <b>${st.regPct.TW}%</b></span>
-          <span>🇨🇳 ${L("含陆量")} <b>${st.regPct.CN}%</b></span>
-          ${st.regPct.MO ? `<span>🇲🇴 ${L("含澳量")} <b>${st.regPct.MO}%</b></span>` : ""}
+          <span>🇭🇰 ${escHtml(L("含港量"))} <b>${st.regPct.HK}%</b></span>
+          <span>🇹🇼 ${escHtml(L("含台量"))} <b>${st.regPct.TW}%</b></span>
+          <span>🇨🇳 ${escHtml(L("含陆量"))} <b>${st.regPct.CN}%</b></span>
+          ${st.regPct.MO ? `<span>🇲🇴 ${escHtml(L("含澳量"))} <b>${st.regPct.MO}%</b></span>` : ""}
         </div>
         <div style="margin-top:8px;font-size:13px;">
-          🌍 ${L("全网大众同步率")}：<b>${st.syncPct != null ? st.syncPct + "%" : "--"}</b>
-          <span style="opacity:.75;margin-left:6px;">(${L(st.syncLabel)})</span>
+          🌍 ${escHtml(L("全网大众同步率"))}：<b>${st.syncPct != null ? st.syncPct + "%" : "--"}</b>
+          <span style="opacity:.75;margin-left:6px;">(${escHtml(L(st.syncLabel))})</span>
         </div>
       `;
     });
@@ -751,16 +795,16 @@ async function renderResult() {
 
   list.forEach(p => {
     const row = document.createElement("div"); row.className = "pickrow";
-    row.innerHTML = `<div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button><span class="glob"></span>`;
+    row.innerHTML = `<div class="y">${escHtml(p.y)}</div><img class="rart" alt=""/><div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button><span class="glob"></span>`;
     const img = row.querySelector(".rart");
     if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
     row.onclick = () => { if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s, false); } else openTrailer(p.s, p.y); };
     $("picks").appendChild(row);
   });
-  if (!list.length) $("picks").innerHTML = `<div class="note">${L("还没有留下任何作品。")}</div>`;
+  if (!list.length) $("picks").innerHTML = `<div class="note">${escHtml(L("还没有留下任何作品。"))}</div>`;
   $("shareBtn").textContent = L("📋 复制分享文本");
   $("posterBtn").textContent = L("📥 生成 9:16 鉴定海报");
-  $("dmBtn").textContent = L("⚔️ 死斗模式");
+  $("dmBtn").textContent = L("⚔️ 决斗模式");
   $("dmBtn").disabled = list.length < 2;
   $("againBtn").textContent = L("🔄 重新挑战");
 
@@ -805,10 +849,10 @@ async function renderResult() {
       const bCard = document.createElement("div");
       bCard.style.cssText = "margin:0 0 16px;padding:14px 16px;border-radius:14px;border:2px solid var(--acc2);background:rgba(244,63,94,.08);";
       bCard.innerHTML = `
-        <div style="font-size:12px;opacity:.75;">⚔️ ${L("好友隔空 Battle 战果")}</div>
-        <div style="font-size:20px;font-weight:900;color:var(--acc2);margin:4px 0;">${L("默契度")} ${rate}% (${matched}/${compared} ${L("年一致")})</div>
-        <div style="font-size:13.5px;margin-bottom:8px;">${L(verdict)}</div>
-        <button class="btn" id="copyBattleResBtn" style="padding:7px 12px;font-size:12.5px;">📋 ${L("复制战果回复好友")}</button>
+        <div style="font-size:12px;opacity:.75;">⚔️ ${escHtml(L("好友隔空 Battle 战果"))}</div>
+        <div style="font-size:20px;font-weight:900;color:var(--acc2);margin:4px 0;">${escHtml(L("默契度"))} ${rate}% (${matched}/${compared} ${escHtml(L("年一致"))})</div>
+        <div style="font-size:13.5px;margin-bottom:8px;">${escHtml(L(verdict))}</div>
+        <button class="btn" id="copyBattleResBtn" style="padding:7px 12px;font-size:12.5px;">📋 ${escHtml(L("复制战果回复好友"))}</button>
       `;
       $("picks").prepend(bCard);
       $("copyBattleResBtn").onclick = () => copyText(`【${L("只能留一个")} Battle 战报】我和你的品味默契度是 ${rate}%（${matched}/${compared} 年一致）——${L(verdict)}！`);
@@ -826,8 +870,8 @@ function renderDM() {
   else if (pool.length <= 4) stageText = "⚡ 半决赛";
   else if (pool.length <= 8) stageText = "🔥 八强争夺战";
 
-  $("dmTitle").textContent = `${L("死斗模式")} · ${L(stageText)}`;
-  $("dmNote").innerHTML = `${L("第")} ${doneMatches + 1} / ${totalMatches} ${L("场对决")} · ${L("还剩")} ${pool.length} ${L("个")}<div class="vbar" style="max-width:340px;margin-top:8px;"><div class="vtrack"><div class="vfill" style="width:${Math.round((doneMatches / totalMatches) * 100)}%"></div></div></div>`;
+  $("dmTitle").textContent = `${L("决斗模式")} · ${L(stageText)}`;
+  $("dmNote").innerHTML = `${escHtml(L("第"))} ${doneMatches + 1} / ${totalMatches} ${escHtml(L("场对决"))} · ${escHtml(L("还剩"))} ${pool.length} ${escHtml(L("个"))}<div class="vbar" style="max-width:340px;margin-top:8px;"><div class="vtrack"><div class="vfill" style="width:${Math.round((doneMatches / totalMatches) * 100)}%"></div></div></div>`;
   $("dmVs").textContent = L(THEMES[design].vs);
   const g = $("dmGrid"); g.innerHTML = "";
   const n = pool.length;
@@ -855,8 +899,8 @@ async function renderChamp() {
   const p = pool[0]; dmChampion = p;
   if (p) {
     playSfx("win");
-    await sendVote(curCat, p.y, p.s, null, true);
-    $("champCard").innerHTML = `<div class="pickrow"><div class="y">${p.y}</div><img class="rart" alt=""/><div class="t"><b>${itemTitle(p.s)}</b><small>${itemCreator(p.s)}</small></div></div>`;
+    await sendVote(curCat, p.y, p.s, true);
+    $("champCard").innerHTML = `<div class="pickrow"><div class="y">${escHtml(p.y)}</div><img class="rart" alt=""/><div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div></div>`;
     const img = $("champCard").querySelector(".rart");
     if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
     if (design === "b") burst(innerWidth / 2, innerHeight / 2);
@@ -875,9 +919,6 @@ function render(instant) {
   else renderChamp();
 }
 
-/* =========================================================
-   唯一筛选入口：全屏主题开局向导（每次打开必弹出）
-========================================================= */
 let _drawWizRef = null;
 function openWizard(battleMode = false) {
   stopAudio();
@@ -895,24 +936,24 @@ function openWizard(battleMode = false) {
     document.body.dataset.design = design;
     const T = THEMES[design];
     const themeBtns = Object.keys(THEMES).map(k =>
-      `<button class="tbtn ${k === design ? "on" : ""}" data-wt="${k}"><i style="background:${THEMES[k].dot}"></i>${L(THEMES[k].label)}</button>`
+      `<button class="tbtn ${k === design ? "on" : ""}" data-wt="${k}"><i style="background:${THEMES[k].dot}"></i>${escHtml(L(THEMES[k].label))}</button>`
     ).join("");
 
     const catCards = CATS.map(c => `
       <button class="wopt ${c.id === tmpCat ? "on" : ""}" data-wc="${c.id}">
-        <b>${c.icon} ${uiLang === "tw" ? c.tc : c.sc}</b>
-        <small>${L(c.desc)}</small>
+        <b>${c.icon} ${escHtml(uiLang === "tw" ? c.tc : c.sc)}</b>
+        <small>${escHtml(L(c.desc))}</small>
       </button>
     `).join("");
 
     const genreChips = (GENRES_BY_CAT[tmpCat] || []).map(([k, n]) =>
-      `<button class="fchip ${k === tmpGenre ? "on" : ""}" data-wg="${k}">${L(n)}</button>`
+      `<button class="fchip ${k === tmpGenre ? "on" : ""}" data-wg="${k}">${escHtml(L(n))}</button>`
     ).join("");
 
     const eraCards = ERAS.map(([k, name, desc]) => `
       <button class="wopt ${k === tmpEra ? "on" : ""}" data-we="${k}">
-        <b>${L(name)}</b>
-        <small>${L(desc)}</small>
+        <b>${escHtml(L(name))}</b>
+        <small>${escHtml(L(desc))}</small>
       </button>
     `).join("");
 
@@ -920,10 +961,10 @@ function openWizard(battleMode = false) {
     if (battleMode && FRIEND_BATTLE) {
       const sample = Object.keys(FRIEND_BATTLE.picks).sort().slice(0, 3).map(y => {
         const it = ITEMS_BY_ID[FRIEND_BATTLE.picks[y]];
-        return it ? `${y}《${itemTitle(it)}》` : "";
+        return it ? `${escHtml(y)}《${escHtml(itemTitle(it))}》` : "";
       }).filter(Boolean).join(" · ");
       battleNote = `<div style="margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--acc);background:rgba(244,63,94,.1);font-size:13px;">
-        ⚔️ <b>${L("好友向你发起了品味 Battle！")}</b><div style="opacity:.85;margin-top:3px;">${L("对方选择抢先看")}：${sample}</div>
+        ⚔️ <b>${escHtml(L("好友向你发起了品味 Battle！"))}</b><div style="opacity:.85;margin-top:3px;">${escHtml(L("对方选择抢先看"))}：${sample}</div>
       </div>`;
     }
 
@@ -931,23 +972,23 @@ function openWizard(battleMode = false) {
       <div class="wiz-deco"></div>
       <div class="wiz-top">
         <div>
-          <div class="wiz-title">${L("只能留一个")} · 1980–2026</div>
-          <div style="font-size:11px;letter-spacing:3px;opacity:.65;margin-top:4px;">${L(T.label)} · ${T.en}</div>
+          <div class="wiz-title">${escHtml(L("只能留一个"))} · 1980–2026</div>
+          <div style="font-size:11px;letter-spacing:3px;opacity:.65;margin-top:4px;">${escHtml(L(T.label))} · ${T.en}</div>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;z-index:2;">
           ${themeBtns}
           <button class="mbtn" id="wizLangBtn">${uiLang === "tw" ? "简" : "繁"}</button>
         </div>
       </div>
-      <p class="wiz-sub">${L(T.tag)}。${L("所有分类、流派与年代均在此处选定，进入主页后即刻专注挑战！")}</p>
+      <p class="wiz-sub">${escHtml(L(T.tag))}。${escHtml(L("所有分类、流派与年代均在此处选定，进入主页后即刻专注挑战！"))}</p>
       ${battleNote}
-      <div class="wiz-sec">01 · ${L("选择挑战分类")}</div>
+      <div class="wiz-sec">01 · ${escHtml(L("选择挑战分类"))}</div>
       <div class="wiz-cats">${catCards}</div>
-      <div class="wiz-sec">02 · ${L("筛选流派 / 类型")}</div>
+      <div class="wiz-sec">02 · ${escHtml(L("筛选流派 / 类型"))}</div>
       <div class="wiz-genres">${genreChips}</div>
-      <div class="wiz-sec">03 · ${L("选择年代跨度（固定 10 选 1）")}</div>
+      <div class="wiz-sec">03 · ${escHtml(L("选择年代跨度（固定 10 选 1）"))}</div>
       <div class="wiz-eras">${eraCards}</div>
-      <button class="wiz-go" id="wizGoBtn">✨ ${battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅")} ➡️</button>
+      <button class="wiz-go" id="wizGoBtn">✨ ${escHtml(battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅"))} ➡️</button>
     `;
 
     for (const b of $("wizCard").querySelectorAll("[data-wt]")) b.onclick = () => {
@@ -958,7 +999,9 @@ function openWizard(battleMode = false) {
       ls("so_lang", uiLang); drawWiz(); renderNav();
     };
     for (const b of $("wizCard").querySelectorAll("[data-wc]")) b.onclick = () => {
-      tmpCat = b.dataset.wc; tmpGenre = "all"; playSfx("pick"); drawWiz();
+      tmpCat = b.dataset.wc; tmpGenre = "all"; playSfx("pick");
+      ensureCatalogLoaded(tmpCat); // 后台静默预加载所选分类
+      drawWiz();
     };
     for (const b of $("wizCard").querySelectorAll("[data-wg]")) b.onclick = () => {
       tmpGenre = b.dataset.wg; playSfx("pick");
@@ -968,10 +1011,13 @@ function openWizard(battleMode = false) {
       tmpEra = b.dataset.we; playSfx("pick");
       $("wizCard").querySelectorAll("[data-we]").forEach(x => x.classList.toggle("on", x === b));
     };
-    $("wizGoBtn").onclick = () => {
+    $("wizGoBtn").onclick = async () => {
       playSfx("confirm");
       const rc = $("wizGoBtn").getBoundingClientRect();
       if (design === "b") burst(rc.left + rc.width / 2, rc.top + rc.height / 2);
+
+      $("wizGoBtn").disabled = true;
+      await ensureCatalogLoaded(tmpCat);
 
       curCat = tmpCat; fGenre = tmpGenre; fEra = tmpEra;
       ls("so_cat", curCat); ls("so_genre", fGenre); ls("so_era", fEra);
@@ -1001,24 +1047,33 @@ function openWizard(battleMode = false) {
   drawWiz();
 }
 
+/* 排行榜（无任何内联 onclick，严格符合 CSP） */
 async function openRankings(tab = curRankTab) {
   curRankTab = tab;
+  await ensureCatalogLoaded(curCat);
   const cl = sb();
   const tabsHtml = `
     <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="fchip ${tab === "save" ? "on" : ""}" onclick="openRankings('save')">📊 ${L("年度保留总榜")}</button>
-      <button class="fchip ${tab === "dm" ? "on" : ""}" onclick="openRankings('dm')">⚔️ ${L("终极死斗冠军榜")}</button>
+      <button class="fchip ${tab === "save" ? "on" : ""}" data-rtab="save">📊 ${escHtml(L("年度保留总榜"))}</button>
+      <button class="fchip ${tab === "dm" ? "on" : ""}" data-rtab="dm">⚔️ ${escHtml(L("终极死斗冠军榜"))}</button>
     </div>`;
 
-  if (!cl) { openModal(`<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">${L("请先在 app.js 填入 Supabase 密钥。")}</div>`); return; }
-  openModal(`<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">${L("正在加载全球真实投票...")}</div>`);
+  const bindTabs = () => {
+    for (const tb of $("mbody").querySelectorAll("[data-rtab]")) {
+      tb.onclick = () => openRankings(tb.dataset.rtab);
+    }
+  };
+
+  if (!cl) { openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("请先在 app.js 填入 Supabase 密钥。"))}</div>`); bindTabs(); return; }
+  openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("正在加载全球真实投票..."))}</div>`);
+  bindTabs();
 
   let q = cl.from("work_votes").select("*").eq("category", curCat);
   if (tab === "dm") q = q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).order("save_count", { ascending: false }).limit(25);
   else q = q.order("save_count", { ascending: false }).limit(25);
 
   const { data, error } = await q;
-  if (error) { $("mbody").innerHTML = `<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}<div class="note">❌ ${error.message}</div>`; return; }
+  if (error) { $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">❌ ${escHtml(error.message)}</div>`; bindTabs(); return; }
 
   const rows = (data || []).map((it, idx) => {
     const meta = ITEMS_BY_ID[it.item_id];
@@ -1028,16 +1083,17 @@ async function openRankings(tab = curRankTab) {
       ? `🏆 ${it.dm_wins} ${L("冠")} · ${it.save_count} ${L("票")}`
       : `🌍 ${it.save_count} ${L("票")}${it.dm_wins ? ` · 🏆 ${it.dm_wins}` : ""}`;
     return `
-      <div class="pickrow" data-rid="${it.item_id}" data-ry="${it.year}" style="cursor:pointer">
-        <div class="y">#${idx + 1} · ${it.year}</div>
-        ${poster ? `<img class="rart loaded" src="${poster}" alt=""/>` : ""}
-        <div class="t"><b>${title}</b><small>${L((REGIONS.find(r => r[0] === it.region) || ["", it.region])[1])}</small></div>
-        <div class="glob">${stat}</div>
+      <div class="pickrow" data-rid="${escHtml(it.item_id)}" data-ry="${escHtml(it.year)}" style="cursor:pointer">
+        <div class="y">#${idx + 1} · ${escHtml(it.year)}</div>
+        ${poster ? `<img class="rart loaded" src="${escHtml(poster)}" alt=""/>` : ""}
+        <div class="t"><b>${escHtml(title)}</b><small>${escHtml(L((REGIONS.find(r => r[0] === it.region) || ["", it.region])[1]))}</small></div>
+        <div class="glob">${escHtml(stat)}</div>
       </div>`;
   }).join("");
 
   const emptyMsg = tab === "dm" ? L("暂无死斗冠军记录，快去通关一局死斗模式成为首位记录者！") : L("暂无投票，快去投下第一票！");
-  $("mbody").innerHTML = `<h3>🏆 ${L("全球排行榜")}</h3>${tabsHtml}${rows || `<div class="note">${emptyMsg}</div>`}`;
+  $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}${rows || `<div class="note">${escHtml(emptyMsg)}</div>`}`;
+  bindTabs();
 
   for (const row of $("mbody").querySelectorAll("[data-rid]")) {
     const meta = ITEMS_BY_ID[row.dataset.rid];
@@ -1048,7 +1104,6 @@ async function openRankings(tab = curRankTab) {
     };
   }
 }
-window.openRankings = openRankings;
 
 async function exportSharePoster(champ) {
   const list = pickList();
@@ -1140,13 +1195,13 @@ async function exportSharePoster(champ) {
 
   const dataUrl = cv.toDataURL("image/png");
   openModal(`
-    <h3>📥 ${L("9:16 竖版鉴定海报已生成")}</h3>
-    <div class="note">${L("手机端请长按下方图片保存到相册，电脑端可点击下方按钮下载：")}</div>
+    <h3>📥 ${escHtml(L("9:16 竖版鉴定海报已生成"))}</h3>
+    <div class="note">${escHtml(L("手机端请长按下方图片保存到相册，电脑端可点击下方按钮下载："))}</div>
     <div style="text-align:center;margin:10px 0;">
       <img src="${dataUrl}" alt="poster" style="max-height:54vh;max-width:100%;border-radius:12px;border:1px solid var(--acc);"/>
     </div>
     <div class="controls center" style="margin-bottom:0;">
-      <a class="btn main" href="${dataUrl}" download="saveone-${curCat}-9x16.png">📥 ${L("下载高清长图 (PNG)")}</a>
+      <a class="btn main" href="${dataUrl}" download="saveone-${curCat}-9x16.png">📥 ${escHtml(L("下载高清长图 (PNG)"))}</a>
     </div>
   `);
 }
@@ -1215,19 +1270,16 @@ document.addEventListener("keydown", e => {
 });
 
 (async () => {
-  try {
-    const tr = await fetch("./data/trivia.json?v=18", { cache: "no-store" });
-    if (tr.ok) TRIVIA = await tr.json();
-  } catch {}
-  for (const c of CATS) {
-    try {
-      const r = await fetch(`./data/${c.id}.json?v=18`, { cache: "no-store" });
-      if (r.ok) {
-        CATALOGS[c.id] = await r.json();
-        Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
-      }
-    } catch {}
-  }
+  const initialCat = FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
+  await Promise.all([
+    (async () => {
+      try {
+        const tr = await fetch("./data/trivia.json?v=20", { cache: "no-store" });
+        if (tr.ok) TRIVIA = await tr.json();
+      } catch {}
+    })(),
+    ensureCatalogLoaded(initialCat)
+  ]);
 
   if (FRIEND_BATTLE) {
     curCat = FRIEND_BATTLE.cat; fEra = FRIEND_BATTLE.era; fGenre = "all";
