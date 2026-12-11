@@ -216,7 +216,7 @@ function ensureTriviaBox() {
     box = document.createElement("div");
     box.id = "triviaBox";
     box.hidden = true;
-    $("grid").insertAdjacentElement("afterend", box);
+    $("grid").insertAdjacentElement("beforebegin", box);
   }
   return box;
 }
@@ -454,13 +454,10 @@ function ensureModeRow() {
 }
 
 function renderFilters() {
-  $("regionLabel").textContent = L("地区");
   $("genreLabel").textContent = L("类型");
-  $("regionChips").innerHTML = REGIONS.map(([k, n]) => `<button class="fchip ${k === fRegion ? "on" : ""}" data-k="${k}">${L(n)}</button>`).join("");
   $("genreChips").innerHTML = (GENRES_BY_CAT[curCat] || []).map(([k, n]) => `<button class="fchip ${k === fGenre ? "on" : ""}" data-k="${k}">${L(n)}</button>`).join("");
-  for (const b of $("regionChips").children) b.onclick = () => { if (fRegion === b.dataset.k) return; fRegion = b.dataset.k; switchChannel(); };
   for (const b of $("genreChips").children) b.onclick = () => { if (fGenre === b.dataset.k) return; fGenre = b.dataset.k; switchChannel(); };
-
+   
   ensureModeRow();
   $("modeLabel").textContent = L("赛制");
   const eraBtns = ERAS.map(([k, n]) => `<button class="fchip ${k === fEra ? "on" : ""}" data-era="${k}">${L(n)}</button>`).join("");
@@ -528,7 +525,7 @@ async function renderPlay(instant, scrollTrivia = false) {
     const el = buildCard(it, i, "round", r.y, totalVotes, showVotes);
     g.appendChild(el);
     if (instant) { el.classList.add("show"); revealed++; }
-    else timers.push(setTimeout(() => { el.classList.add("show"); revealed++; upd(); }, 130 * (i + 1)));
+    else timers.push(setTimeout(() => { el.classList.add("show"); revealed++; upd(); }, 200 * (i + 1)));
   });
 
   if (keepSel != null && keepSel < r.items.length) sel = keepSel;
@@ -1176,12 +1173,12 @@ function openBattleIntroModal() {
 
 (async () => {
   try {
-    const tr = await fetch("./data/trivia.json?v=15", { cache: "no-store" });
+    const tr = await fetch("./data/trivia.json?v=16", { cache: "no-store" });
     if (tr.ok) TRIVIA = await tr.json();
   } catch {}
   for (const c of CATS) {
     try {
-      const r = await fetch(`./data/${c.id}.json?v=15`, { cache: "no-store" });
+      const r = await fetch(`./data/${c.id}.json?v=16`, { cache: "no-store" });
       if (r.ok) {
         CATALOGS[c.id] = await r.json();
         Object.values(CATALOGS[c.id]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
