@@ -1,104 +1,154 @@
-import fs from "node:fs";
-import path from "node:path";
+import fs from "fs";
+import path from "path";
 
-const TMDB_KEY = process.env.TMDB_KEY || "";
+const TMDB_KEY = process.env.TMDB_API_KEY;
+const TMDB_BASE = "https://api.themoviedb.org/3";
+const OUT_FILE = path.join("data", "trivia.json");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function wikiSummary(cat, item, year) {
-  const hints = {
-    music: ["歌曲", "专辑", "演唱", "作曲", "填词", "单曲", "乐队", "歌手"],
-    movie: ["电影", "导演", "主演", "上映", "票房", "影业"],
-    tv: ["电视剧", "剧集", "主演", "首播", "电视", "导演"],
-    animation: ["动画", "动漫", "卡通", "导演", "美影", "首播", "电影"]
-  };
-  const suffix = cat === "movie" ? "电影" : cat === "tv" ? "电视剧" : cat === "music" ? "歌曲" : "动画";
-  const tries = [`${item.sc} (${year}年${suffix})`, `${item.sc} (${suffix})`, item.sc];
-  const creatorKey = (item.creator || "").split("/")[0].replace(/[等|]/g, "").trim().slice(0, 2);
+function isStaleMusicTrivia(old, itemYear) {
+  if (!old) return true;
+  if (old.startsWith("收录于") && /live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix/i.test(old)) {
+    return true;
+  }
+  // 检查旧文案里是否带有偏离原发行年 > 2 年的错配日期（如 1970-01-01 或后世精选集年份）
+  const m = /(?:发行日期：|（)(\d{4})/.exec(old);
+  if (m && Math.abs(Number(m[1]) - Number(itemYear)) > 2) {
+    return true;
+  }
+  return false;
+}
 
-  for (const title of tries) {
+function isChineseOrigin(r) {
+  if (["zh", "cn", "yue", "bo"].includes(r.original_language)) return true;
+  if (Array.isArray(r.origin_country) && r.origin_country.some((c) => ["CN", "HK", "TW", "MO"].includes(c))) {
+    return true;
+  }
+  return false;
+}
+
+async function tmdbOverview(item, cat) {
+  if (!TMDB_KEY) return "";
+
+  // 优先直接用 hydrate 阶段已匹配的 tmdbId
+  if (item.tmdbId) {
+    const types = cat === "tv" ? ["tv"] : cat === "movie" ? ["movie"] : ["movie", "tv"];
+    for (const type of types) {
+      try {
+        const res = await fetch(`${TMDB_BASE}/${type}/${item.tmdbId}?api_key=${TMDB_KEY}&language=zh-CN`);
+        if (res.ok) {
+          const j = await res.json();
+          if (j.overview?.trim()) return j.overview.trim();
+        }
+      } catch {}
+    }
+  }
+
+  const type = cat === "tv" ? "tv" : "movie";
+  for (const q of [item.sc, item.tc].filter(Boolean)) {
+    const url = `${TMDB_BASE}/search/${type}?api_key=${TMDB_KEY}&query=${encodeURIComponent(q)}&language=zh-CN`;
     try {
-      const res = await fetch(`https://zh.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`, {
-        headers: { "User-Agent": "SaveOneChineseBot/1.0 (https://github.com)" }
-      });
-      if (!res.ok) continue;
-      const j = await res.json();
-      if (!j || j.type === "disambiguation" || !j.extract) continue;
-      const txt = j.extract.replace(/\s+/g, " ").trim();
-      const okCat = (hints[cat] || []).some((k) => txt.includes(k));
-      const okAuth = (creatorKey.length >= 2 && txt.includes(creatorKey)) || txt.includes(String(year));
-      if (okCat && okAuth) {
-        return txt.split("。").slice(0, 2).join("。") + "。";
-      }
+      const r = await fetch(url);
+      if (!r.ok) continue;
+      const j = await r.json();
+      const hit = (j.results || []).find(isChineseOrigin);
+      if (hit?.overview?.trim()) return hit.overview.trim();
     } catch {}
-    await sleep(80);
   }
   return "";
 }
 
-async function tmdbOverview(cat, item, year) {
-  if (!TMDB_KEY || cat === "music") return "";
-  const type = (cat === "movie" || item.genre === "ani_movie") ? "movie" : "tv";
-  const yParam = type === "movie" ? `year=${year}` : `first_air_date_year=${year}`;
-  try {
-    const res = await fetch(`https://api.themoviedb.org/3/search/${type}?api_key=${encodeURIComponent(TMDB_KEY)}&query=${encodeURIComponent(item.sc)}&${yParam}&language=zh-CN`);
-    const j = await res.json();
-    const hit = (j.results || []).find((r) => ["zh", "cn", "yue"].includes(r.original_language));
-    if (hit?.overview) {
-      return hit.overview.replace(/\s+/g, " ").split("。").slice(0, 2).join("。") + "。";
+async function itunesTrivia(item, year) {
+  const artist = (item.creator || "").split(/[/|、]/)[0].trim();
+  const queries = [
+    `${item.sc} ${artist}`.trim(),
+    item.tc && item.tc !== item.sc ? `${item.tc} ${artist}`.trim() : ""
+  ].filter(Boolean);
+
+  for (const country of ["TW", "HK"]) {
+    for (const q of queries) {
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=15&country=${country}`;
+      try {
+        const r = await fetch(url);
+        if (!r.ok) continue;
+        const j = await r.json();
+        const pool = (j.results || []).filter(
+          (x) =>
+            x.collectionName &&
+            !/live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix/i.test(x.collectionName)
+        );
+        if (!pool.length) continue;
+
+        const targetTitles = [item.sc, item.tc].filter(Boolean).map((s) => s.toLowerCase());
+        const exactList = pool.filter((x) => {
+          const tn = (x.trackName || "").toLowerCase();
+          return targetTitles.some((t) => tn.includes(t) || t.includes(tn));
+        });
+        const candidates = exactList.length ? exactList : pool;
+
+        // 优先选发行年最接近 item.year 的录音室专辑
+        candidates.sort((a, b) => {
+          const da = Math.abs(Number((a.releaseDate || "").slice(0, 4) || 9999) - Number(year));
+          const db = Math.abs(Number((b.releaseDate || "").slice(0, 4) || 9999) - Number(year));
+          return da - db;
+        });
+
+        const best = candidates[0];
+        if (!best) continue;
+        const rel = best.releaseDate ? best.releaseDate.slice(0, 4) : "";
+        const relNote = rel && Math.abs(Number(rel) - Number(year)) <= 2 ? `（${rel} 年发行）` : "";
+        return `收录于 ${artist || best.artistName} 专辑《${best.collectionName}》${relNote}，是 ${year} 年极具代表性的华语金曲。`;
+      } catch {}
     }
-  } catch {}
+  }
   return "";
 }
 
-async function itunesFact(item, year) {
-  try {
-    const artist = (item.creator || "").split("/")[0].trim();
-    const q = encodeURIComponent(`${item.sc} ${artist}`);
-    const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=TW&entity=song&limit=8`);
-    if (res.status === 429 || res.status === 403) { await sleep(25000); return ""; }
-    if (!res.ok) return "";
-    const j = await res.json();
-    const hits = (j.results || []).filter((r) => r.collectionName && !/live|演唱|精選|精选/i.test(r.collectionName));
-    const exact = hits.find((r) => Math.abs(Number((r.releaseDate || "").slice(0, 4)) - Number(year)) <= 2) || hits[0];
-    if (exact) {
-      const rel = (exact.releaseDate || "").slice(0, 4);
-      const relNote = rel && Math.abs(Number(rel) - Number(year)) <= 2 ? `（${rel} 年发行）` : "";
-      return `收录于 ${artist} 专辑《${exact.collectionName}》${relNote}，是 ${year} 年极具代表性的华语金曲。`;
-    }
-  } catch {}
-  return "";
-}
+async function main() {
+  const db = fs.existsSync(OUT_FILE) ? JSON.parse(fs.readFileSync(OUT_FILE, "utf-8")) : {};
+  let added = 0;
+  let cleaned = 0;
 
-(async () => {
-  const triviaPath = path.join("data", "trivia.json");
-  const trivia = fs.existsSync(triviaPath) ? JSON.parse(fs.readFileSync(triviaPath, "utf8")) : {};
-
-  for (const cat of ["music", "movie", "tv", "animation"]) {
+  for (const cat of ["movie", "tv", "animation", "music"]) {
     const file = path.join("data", `${cat}.json`);
     if (!fs.existsSync(file)) continue;
-    const data = JSON.parse(fs.readFileSync(file, "utf8"));
+    const data = JSON.parse(fs.readFileSync(file, "utf-8"));
 
-    for (const year of Object.keys(data).sort()) {
-      for (const item of data[year]) {
-        const old = trivia[item.id] || "";
-        // 自动清掉之前误抓到 Live 演唱会或 2025/2026 未来日期的条目重抓
-        const badLive = old.startsWith("收录于") && /live|演唱|2025-|2026-/i.test(old);
-        if (old && !badLive) continue;
-
-        let fact = await wikiSummary(cat, item, year);
-        if (!fact && cat !== "music") fact = await tmdbOverview(cat, item, year);
-        if (!fact && cat === "music") {
-          fact = await itunesFact(item, year);
-          await sleep(1600);
+    for (const [year, list] of Object.entries(data)) {
+      for (const item of list) {
+        const old = db[item.id];
+        if (cat === "music") {
+          if (old && !isStaleMusicTrivia(old, year)) continue;
+          if (old) {
+            delete db[item.id];
+            cleaned++;
+          }
+          const t = await itunesTrivia(item, year);
+          if (t) {
+            db[item.id] = t;
+            added++;
+          }
+          await sleep(1100);
+        } else {
+          if (old) continue;
+          if (item.overview?.trim()) {
+            db[item.id] = item.overview.trim();
+            added++;
+            continue;
+          }
+          const t = await tmdbOverview(item, cat);
+          if (t) {
+            db[item.id] = t;
+            added++;
+          }
+          await sleep(220);
         }
-        if (fact) trivia[item.id] = fact;
-        else if (badLive) delete trivia[item.id];
-        await sleep(80);
       }
-      console.log(`Trivia done: ${cat} ${year}`);
     }
   }
 
-  fs.writeFileSync(triviaPath, JSON.stringify(trivia, null, 2), "utf8");
-  console.log("Total trivia entries:", Object.keys(trivia).length);
-})();
+  fs.writeFileSync(OUT_FILE, JSON.stringify(db, null, 2), "utf-8");
+  console.log(`✅ trivia.json 更新完成，清理旧错误缓存 ${cleaned} 条，新增/更新 ${added} 条，总计 ${Object.keys(db).length} 条`);
+}
+
+main();
