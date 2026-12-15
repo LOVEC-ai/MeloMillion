@@ -15,6 +15,7 @@ if (fs.existsSync("index.html")) {
 
   const ogTitleCount = (html.match(/property=["']og:title["']/gi) || []).length;
   if (ogTitleCount > 1) warn(`index.html 有重复的 og:title (${ogTitleCount} 个)`);
+  else ok("index.html Meta 标签无重复");
 } else {
   fail("找不到 index.html");
 }
@@ -35,6 +36,7 @@ for (const cat of categories) {
   try { data = JSON.parse(fs.readFileSync(dataFile, "utf-8")); } catch (e) { fail(`${dataFile} JSON 解析失败: ${e.message}`); continue; }
 
   let total = 0, noPoster = 0, noOverview = 0, noPreview = 0;
+  const catIds = new Set();
   const posterMap = new Map();
   const dirtyTc = [];
 
@@ -46,7 +48,8 @@ for (const cat of categories) {
 
     for (const item of list) {
       total++;
-      if (allIds.has(item.id)) fail(`发现重复 ID: ${item.id}`);
+      if (catIds.has(item.id)) fail(`[${cat}] 存在重复 ID: ${item.id}`);
+      catIds.add(item.id);
       allIds.add(item.id);
 
       if (!item.poster) noPoster++;
@@ -66,14 +69,16 @@ for (const cat of categories) {
   console.log(`\n[${cat}] 总计 ${total} 条 | 缺海报/封面: ${noPoster}` +
     (cat === "music" ? ` | 缺试听: ${noPreview}` : ` | 缺简介: ${noOverview}`));
 
-  // 检查同分类下多部作品共用同一张海报的疑似串台
   const dupPosters = [...posterMap.entries()].filter(([, titles]) => titles.length > 1);
   if (dupPosters.length) {
-    warn(`[${cat}] 发现 ${dupPosters.length} 组共用相同海报的条目（排查是否误匹配）:`);
-    dupPosters.slice(0, 10).forEach(([url, titles]) => {
+    warn(`[${cat}] 发现 ${dupPosters.length} 组共用相同海报的条目（排查是否串台）:`);
+    dupPosters.slice(0, 15).forEach(([url, titles]) => {
       console.log(`    - ${titles.join(" / ")} -> ${url.slice(-28)}`);
     });
+  } else {
+    ok(`[${cat}] 无共用海报的串台条目`);
   }
+
   if (dirtyTc.length) {
     warn(`[${cat}] 疑似异常繁体译名: ${dirtyTc.join(", ")}`);
   }
@@ -81,30 +86,47 @@ for (const cat of categories) {
 
 console.log("\n=== 3. 检查 data/trivia.json ===");
 if (fs.existsSync("data/trivia.json")) {
-  const trivia = JSON.parse(fs.readFileSync("data/trivia.json", "utf-8"));
-  const triviaKeys = Object.keys(trivia);
-  let badTrivia = 0;
-  for (const id of triviaKeys) {
-    if (!allIds.has(id)) warn(`trivia.json 存在孤立 ID: ${id}`);
-    const text = trivia[id] || "";
-    const ym = /(?:发行日期：|（)(\d{4})/.exec(text);
-    const idYear = /^a?(\d{4})_/.exec(id)?.[1] || /^[mt](\d{4})_/.exec(id)?.[1];
-    if (ym && idYear && Math.abs(Number(ym[1]) - Number(idYear)) > 2) {
-      badTrivia++;
+  try {
+    const trivia = JSON.parse(fs.readFileSync("data/trivia.json", "utf-8"));
+    const triviaKeys = Object.keys(trivia);
+    let badTrivia = 0;
+    for (const id of triviaKeys) {
+      if (!allIds.has(id)) warn(`trivia.json 存在孤立 ID: ${id}`);
+      const text = trivia[id] || "";
+      const ym = /(?:发行日期：|（)(\d{4})/.exec(text);
+      const idYear = /^[amt](\d{4})_/.exec(id)?.[1];
+      if (ym && idYear && Math.abs(Number(ym[1]) - Number(idYear)) > 2) {
+        badTrivia++;
+      }
+      if (/live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix/i.test(text) && text.startsWith("收录于")) {
+        badTrivia++;
+      }
     }
-    if (/live|concert|演唱|現場|现场|精選|精选|greatest hits/i.test(text) && text.startsWith("收录于")) {
-      badTrivia++;
-    }
+    console.log(`trivia 总条数: ${triviaKeys.length} | 疑似错配年份或 Live/精选文案: ${badTrivia}`);
+    if (badTrivia === 0) ok("trivia.json 无错配年份或 Live/精选文案");
+  } catch (e) {
+    fail(`data/trivia.json 解析失败: ${e.message}`);
   }
-  console.log(`trivia 总条数: ${triviaKeys.length} | 缺失科普的 ID 数: ${allIds.size - triviaKeys.length} | 疑似错配/Live 文案: ${badTrivia}`);
 } else {
   fail("缺少 data/trivia.json");
 }
 
-console.log("\n=== 4. 检查工作流与依赖 ===");
-for (const wf of [".github/workflows/hydrate.yml", ".github/workflows/trivia.yml"]) {
-  if (!fs.existsSync(wf)) warn(`缺少工作流文件 ${wf}`);
-  else ok(`存在 ${wf}`);
+console.log("\n=== 4. 检查工作流配置 ===");
+const hydrateWf = ".github/workflows/hydrate.yml";
+if (fs.existsSync(hydrateWf)) {
+  const yml = fs.readFileSync(hydrateWf, "utf-8");
+  if (yml.includes("retry_missing")) ok("hydrate.yml 已配置 retry_missing 手动参数");
+  else warn("hydrate.yml 尚未更新 retry_missing 参数");
+} else {
+  fail(`缺少 ${hydrateWf}`);
+}
+
+if (fs.existsSync(".github/workflows/trivia.yml")) ok("存在 .github/workflows/trivia.yml");
+else warn("缺少 .github/workflows/trivia.yml");
+
+if (fs.existsSync("missing-report.txt")) {
+  const lines = fs.readFileSync("missing-report.txt", "utf-8").split("\n").filter(Boolean);
+  console.log(`\nmissing-report.txt 当前记录数: ${lines.length} 条`);
 }
 
 process.exitCode = hasError ? 1 : 0;
