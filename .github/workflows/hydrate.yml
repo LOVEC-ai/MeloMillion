@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
+      - name: Install OpenCC
+        run: npm install --no-save opencc-js
       - name: Run hydration script
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
