@@ -1,19 +1,21 @@
 import fs from "fs";
 import path from "path";
 
-const TMDB_KEY = process.env.TMDB_API_KEY;
+const TMDB_KEY = process.env.TMDB_API_KEY || process.env.TMDB_KEY;
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const OUT_FILE = path.join("data", "trivia.json");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function isStaleMusicTrivia(old, itemYear) {
   if (!old) return true;
-  if (old.startsWith("收录于") && /live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix/i.test(old)) {
+  if (
+    old.startsWith("收录于") &&
+    /live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix|音色系列|寶麗金.*系列|宝丽金.*系列|101|合辑|合輯|群星|various artists/i.test(old)
+  ) {
     return true;
   }
-  // 检查旧文案里是否带有偏离原发行年 > 2 年的错配日期（如 1970-01-01 或后世精选集年份）
   const m = /(?:发行日期：|（)(\d{4})/.exec(old);
-  if (m && Math.abs(Number(m[1]) - Number(itemYear)) > 2) {
+  if (m && Math.abs(Number(m[1]) - Number(itemYear)) > 1) {
     return true;
   }
   return false;
@@ -30,7 +32,6 @@ function isChineseOrigin(r) {
 async function tmdbOverview(item, cat) {
   if (!TMDB_KEY) return "";
 
-  // 优先直接用 hydrate 阶段已匹配的 tmdbId
   if (item.tmdbId) {
     const types = cat === "tv" ? ["tv"] : cat === "movie" ? ["movie"] : ["movie", "tv"];
     for (const type of types) {
@@ -59,10 +60,14 @@ async function tmdbOverview(item, cat) {
 }
 
 async function itunesTrivia(item, year) {
+  const titleSc = (item.sc || item.tc || "").trim();
+  const titleTc = (item.tc || item.sc || "").trim();
+  if (!titleSc && !titleTc) return "";
+
   const artist = (item.creator || "").split(/[/|、]/)[0].trim();
   const queries = [
-    `${item.sc} ${artist}`.trim(),
-    item.tc && item.tc !== item.sc ? `${item.tc} ${artist}`.trim() : ""
+    `${titleSc} ${artist}`.trim(),
+    titleTc && titleTc !== titleSc ? `${titleTc} ${artist}`.trim() : ""
   ].filter(Boolean);
 
   for (const country of ["TW", "HK"]) {
@@ -75,18 +80,17 @@ async function itunesTrivia(item, year) {
         const pool = (j.results || []).filter(
           (x) =>
             x.collectionName &&
-            !/live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix/i.test(x.collectionName)
+            !/live|concert|演唱|現場|现场|精選|精选|greatest hits|best of|remix|音色系列|寶麗金.*系列|宝丽金.*系列|101|合辑|合輯|群星|various artists/i.test(x.collectionName)
         );
         if (!pool.length) continue;
 
-        const targetTitles = [item.sc, item.tc].filter(Boolean).map((s) => s.toLowerCase());
+        const targetTitles = [titleSc, titleTc].filter(Boolean).map((s) => s.toLowerCase());
         const exactList = pool.filter((x) => {
           const tn = (x.trackName || "").toLowerCase();
           return targetTitles.some((t) => tn.includes(t) || t.includes(tn));
         });
         const candidates = exactList.length ? exactList : pool;
 
-        // 优先选发行年最接近 item.year 的录音室专辑
         candidates.sort((a, b) => {
           const da = Math.abs(Number((a.releaseDate || "").slice(0, 4) || 9999) - Number(year));
           const db = Math.abs(Number((b.releaseDate || "").slice(0, 4) || 9999) - Number(year));
@@ -95,9 +99,10 @@ async function itunesTrivia(item, year) {
 
         const best = candidates[0];
         if (!best) continue;
+        const cleanAlbum = best.collectionName.replace(/\s*\[with [^\]]+\]/gi, "").trim();
         const rel = best.releaseDate ? best.releaseDate.slice(0, 4) : "";
         const relNote = rel && Math.abs(Number(rel) - Number(year)) <= 2 ? `（${rel} 年发行）` : "";
-        return `收录于 ${artist || best.artistName} 专辑《${best.collectionName}》${relNote}，是 ${year} 年极具代表性的华语金曲。`;
+        return `收录于 ${artist || best.artistName} 专辑《${cleanAlbum}》${relNote}，是 ${year} 年极具代表性的华语金曲。`;
       } catch {}
     }
   }
