@@ -253,167 +253,183 @@ async function fetchDeezerCover(sc, tc, creator) {
   return null;
 }
 
+function parseRawItem(rawItem) {
+  if (Array.isArray(rawItem)) {
+    const [titlePair = "", creatorPair = "", region = "", genre = ""] = rawItem;
+    const tParts = String(titlePair).split("|").map(s => s.trim()).filter(Boolean);
+    const cParts = String(creatorPair).split("|").map(s => s.trim()).filter(Boolean);
+    const sc = tParts[0] || "";
+    const tc = tParts[1] || sc;
+    const creator = cParts[0] || "";
+    const creatorTc = cParts[1] || creator;
+    return { sc, tc, creator, creatorTc, region, genre };
+  }
+  const sc = String(rawItem?.sc || rawItem?.title || rawItem?.name || rawItem?.tc || "").trim();
+  const tc = String(rawItem?.tc || sc).trim();
+  const creator = String(rawItem?.creator || "").split("|")[0].trim();
+  return {
+    sc,
+    tc,
+    creator,
+    creatorTc: creator,
+    region: rawItem?.region || "",
+    genre: rawItem?.genre || ""
+  };
+}
+
 async function processCategory(category, missingReport) {
   const rawPath = path.join("data", "raw", `${category}.json`);
   const outPath = path.join("data", `${category}.json`);
   if (!fs.existsSync(rawPath)) return;
 
-  const rawData = JSON.parse(fs.readFileSync(rawPath, "utf-8"));
-  const oldData = fs.existsSync(outPath) ? JSON.parse(fs.readFileSync(outPath, "utf-8")) : {};
-  const outData = {};
+  const rawData = JSON.parse(fs.readFileSync(rawPath, "utf8"));
+  let existingData = {};
+  if (fs.existsSync(outPath)) {
+    try { existingData = JSON.parse(fs.readFileSync(outPath, "utf8")); } catch {}
+  }
 
-  console.log(`\n=== 开始处理 [${category}] ===`);
+  const outData = {};
   const years = Object.keys(rawData).sort();
 
   for (const year of years) {
+    if (ONLY_YEAR && year !== ONLY_YEAR) {
+      outData[year] = existingData[year] || [];
+      continue;
+    }
+
     outData[year] = [];
-    const items = rawData[year];
+    const list = rawData[year];
 
-    for (let i = 0; i < items.length; i++) {
-      const rawItem = items[i];
-      const prefix = category === "animation" ? "a" : category[0];
-      const id = `${prefix}${year}_${i + 1}`;
-      const creatorRaw = rawItem.creator || "";
-      const creatorFormatted = creatorRaw.replace(/\|/g, " / ");
+    for (let i = 0; i < list.length; i++) {
+      const parsed = parseRawItem(list[i]);
+      const id = `${category[0]}${year}_${i + 1}`;
+      const existing = (existingData[year] || []).find(x => x.id === id) || {};
 
-      const existing = oldData[year]?.find((x) => x.id === id);
-
-      if (category === "music") {
-        const needsFetch =
-          !existing ||
-          (RETRY_MISSING && (!existing.poster || !existing.previewUrl));
-
-        if (!needsFetch && existing) {
-          outData[year].push({
-            ...existing,
-            sc: rawItem.sc,
-            tc: existing.tc || rawItem.tc || rawItem.sc,
-            creator: creatorFormatted
-          });
-          if (!existing.poster) missingReport.push(`[music ${year}] ${rawItem.sc} (缺封面)`);
-          continue;
-        }
-
-        let poster = existing?.poster || null;
-        let previewUrl = existing?.previewUrl || null;
-
-        if (!poster || !previewUrl) {
-          const itunesRes = await fetchItunesFast(rawItem.sc, rawItem.tc, creatorRaw);
-          await sleep(1100);
-          if (itunesRes) {
-            if (!poster && itunesRes.poster) poster = itunesRes.poster;
-            if (!previewUrl && itunesRes.previewUrl) previewUrl = itunesRes.previewUrl;
-          }
-        }
-
-        if (!poster) {
-          poster = await fetchDeezerCover(rawItem.sc, rawItem.tc, creatorRaw);
-          await sleep(300);
-        }
-
-        const nextItem = {
-          id,
-          year,
-          sc: rawItem.sc,
-          tc: rawItem.tc || existing?.tc || rawItem.sc,
-          creator: creatorFormatted,
-          poster: poster || null,
-          overview: existing?.overview || "",
-          previewUrl: previewUrl || null,
-          youtubeId: existing?.youtubeId || null,
-          videoId: existing?.videoId || null,
-          tmdbId: null
-        };
-        outData[year].push(nextItem);
-        if (!nextItem.poster) missingReport.push(`[music ${year}] ${rawItem.sc} (缺封面)`);
+      if (!parsed.sc) {
+        missingReport.push(`[${category} ${year} #${i + 1}] 缺少标题 (已跳过)`);
+        if (Object.keys(existing).length > 0) outData[year].push(existing);
         continue;
       }
 
-      // 电影 / 剧集 / 动画
-      const override = MANUAL_OVERRIDES[`${category}:${year}:${rawItem.sc}`];
-      const hasValidCache = existing && existing.poster && (!RETRY_MISSING || !override);
+      // 关键：只有当旧缓存的片名/歌名与当前 raw 一致时，才允许复用缓存（防止旧编号错位张冠李戴）
+      const existingTitle = (existing.sc || existing.tc || "").trim();
+      const sameItemAsCache = Boolean(
+        existingTitle && (existingTitle === parsed.sc || existingTitle === parsed.tc)
+      );
+
+      const override =
+        MANUAL_OVERRIDES[`${category}:${year}:${parsed.sc}`] ||
+        MANUAL_OVERRIDES[`${category}:${year}:${parsed.tc}`];
+
+      const hasValidCache = sameItemAsCache && existing.poster &&
+        (category === "music" || (existing.tmdbId && existing.overview)) &&
+        (!RETRY_MISSING || !override);
 
       if (hasValidCache) {
         outData[year].push({
+          ...existing,
           id,
           year,
-          sc: rawItem.sc,
-          tc: rawItem.tc || existing.tc || rawItem.sc,
-          creator: creatorFormatted,
-          poster: existing.poster,
-          overview: existing.overview || "",
-          previewUrl: existing.previewUrl || null,
-          youtubeId: existing.youtubeId || null,
-          videoId: existing.videoId || null,
-          tmdbId: existing.tmdbId || null
+          sc: parsed.sc,
+          tc: parsed.tc,
+          creator: parsed.creator || existing.creator || "",
+          ...(parsed.region ? { region: parsed.region } : {}),
+          ...(parsed.genre ? { genre: parsed.genre } : {})
         });
         continue;
       }
 
-      const hit = await searchTmdbMedia(category, rawItem.sc, year, rawItem.tc);
-      let poster = override?.posterUrl || existing?.poster || null;
-      let overview = existing?.overview || "";
-      let tc = rawItem.tc || rawItem.sc;
-      let videoId = existing?.videoId || null;
-      let tmdbId = existing?.tmdbId || null;
+      if (RETRY_MISSING && sameItemAsCache && existing.poster && !override) {
+        outData[year].push({
+          ...existing,
+          id,
+          year,
+          sc: parsed.sc,
+          tc: parsed.tc,
+          creator: parsed.creator || existing.creator || "",
+          ...(parsed.region ? { region: parsed.region } : {}),
+          ...(parsed.genre ? { genre: parsed.genre } : {})
+        });
+        continue;
+      }
 
-      if (hit) {
-        tmdbId = hit.id;
-        if (hit.poster_path) poster = `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
-        if (hit.overview) overview = hit.overview;
+      let poster = sameItemAsCache ? (existing.poster || null) : null;
+      let overview = sameItemAsCache ? (existing.overview || "") : "";
+      let previewUrl = sameItemAsCache ? (existing.previewUrl || null) : null;
+      let youtubeId = sameItemAsCache ? (existing.youtubeId || null) : null;
+      let tmdbId = sameItemAsCache ? (existing.tmdbId || null) : null;
 
-        const [twRes, vidRes] = await Promise.all([
-          fetchTmdbDetails(hit.mediaType, hit.id, "zh-TW"),
-          fetchTmdbTrailer(hit.mediaType, hit.id)
-        ]);
-        const twTitle = twRes?.title || twRes?.name || "";
-        // 仅在 rawItem 未提供 tc，且 TMDB 繁体名合法时采用
-        if (!rawItem.tc && twTitle && !/[)）]$/.test(twTitle)) {
-          tc = twTitle;
+      if (category === "music") {
+        const media = await searchMusicMedia(parsed.sc, parsed.creator, year, parsed.tc);
+        poster = media.poster || poster;
+        previewUrl = media.previewUrl || previewUrl;
+        if (!youtubeId) {
+          youtubeId = await searchYouTubeFallback(parsed.sc, parsed.creator, year, "music");
         }
-        if (!overview && twRes?.overview) overview = twRes.overview;
-        if (vidRes) videoId = vidRes;
+        if (!poster) {
+          missingReport.push(`[${category} ${year}] ${parsed.sc} (缺封面)`);
+        }
       } else {
-        missingReport.push(`[${category} ${year}] ${rawItem.sc} (缺海报)`);
+        let matched = null;
+        if (override) {
+          const detail = await tmdbFetch(`/${override.type}/${override.tmdbId}`, { language: "zh-CN" });
+          matched = {
+            id: override.tmdbId,
+            media_type: override.type,
+            poster_path: detail?.poster_path || null,
+            overview: detail?.overview || ""
+          };
+        } else if (!tmdbId) {
+          matched = await searchTmdbMedia(category, parsed.sc, year, parsed.tc);
+        }
+
+        if (matched && matched.id) {
+          tmdbId = matched.id;
+          const mediaType = matched.media_type || (category === "movie" ? "movie" : "tv");
+          if (matched.poster_path) {
+            poster = `https://image.tmdb.org/t/p/w500${matched.poster_path}`;
+          }
+          overview = matched.overview || overview;
+          const extra = await fetchTmdbExtra(mediaType, matched.id);
+          if (!overview && extra.overview) overview = extra.overview;
+          if (!youtubeId && extra.youtubeId) youtubeId = extra.youtubeId;
+        } else if (tmdbId) {
+          const mediaType = category === "movie" ? "movie" : "tv";
+          const extra = await fetchTmdbExtra(mediaType, tmdbId);
+          if (!overview && extra.overview) overview = extra.overview;
+          if (!youtubeId && extra.youtubeId) youtubeId = extra.youtubeId;
+        }
+
+        if (!youtubeId && YOUTUBE_KEY) {
+          youtubeId = await searchYouTubeFallback(parsed.sc, parsed.creator, year, category);
+        }
+        if (!poster) {
+          missingReport.push(`[${category} ${year}] ${parsed.sc} (缺海报)`);
+        }
       }
 
-      if (hit && !poster) {
-        missingReport.push(`[${category} ${year}] ${rawItem.sc} (缺海报)`);
-      }
-
-      outData[year].push({
+      const nextItem = {
         id,
         year,
-        sc: rawItem.sc,
-        tc,
-        creator: creatorFormatted,
+        sc: parsed.sc,
+        tc: parsed.tc,
+        creator: parsed.creator,
         poster,
         overview,
-        previewUrl: null,
-        youtubeId: existing?.youtubeId || null,
-        videoId,
+        previewUrl,
+        youtubeId,
+        videoId: (sameItemAsCache ? existing.videoId : null) || youtubeId || null,
         tmdbId
-      });
+      };
 
-      await sleep(220);
+      if (parsed.region) nextItem.region = parsed.region;
+      if (parsed.genre) nextItem.genre = parsed.genre;
+
+      outData[year].push(nextItem);
+      await sleep(category === "music" ? 150 : 120);
     }
   }
 
-  fs.writeFileSync(outPath, JSON.stringify(outData, null, 2), "utf-8");
-  console.log(`✅ [${category}] 已保存`);
+  fs.writeFileSync(outPath, JSON.stringify(outData, null, 2), "utf8");
+  console.log(`✅ 写入完成：${outPath}`);
 }
-
-async function main() {
-  if (!TMDB_KEY) console.warn("⚠️ 未配置 TMDB_API_KEY");
-  const missingReport = [];
-  const targets = ONLY_CATEGORY ? [ONLY_CATEGORY] : CATEGORIES;
-  for (const cat of targets) {
-    await processCategory(cat, missingReport);
-  }
-  if (!ONLY_CATEGORY) {
-    fs.writeFileSync("missing-report.txt", missingReport.join("\n"), "utf-8");
-  }
-  console.log(`\n🎉 完成！缺失海报/封面条目数: ${missingReport.length}`);
-}
-
-main();
