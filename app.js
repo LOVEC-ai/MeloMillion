@@ -687,21 +687,17 @@ function renderNav() {
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
   const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
-  const genreLabel = (GENRES_BY_CAT[curCat] || []).find(g => g[0] === fGenre)?.[1] || "全部";
 
   document.body.dataset.design = design;
-  $("brandMark").textContent = L(catMeta.mark);
-  $("brandtxt").innerHTML = brandHTML();
-  $("modeBadge").textContent = `${catMeta.icon} ${catName}${fGenre !== "all" ? " · " + L(genreLabel) : ""} · ${eraMeta[3]}–${eraMeta[4]}`;
 
-  $("rankBtn").textContent = "🏆 " + L("榜单");
-  $("dmNavBtn").textContent = "⚔️ " + L("决斗");
-  $("langBtn").textContent = uiLang === "tw" ? "简" : "繁";
-  $("muteBtn").textContent = muted ? "🔇" : "🔊";
+  const rankBtn = $("rankBtn"), dmNavBtn = $("dmNavBtn"), langBtn = $("langBtn"), muteBtn = $("muteBtn");
+  if (rankBtn) { rankBtn.textContent = "🏆"; rankBtn.title = L("榜单"); rankBtn.setAttribute("aria-label", L("榜单")); }
+  if (dmNavBtn) { dmNavBtn.textContent = "⚔️"; dmNavBtn.title = L("决斗"); dmNavBtn.setAttribute("aria-label", L("决斗")); }
+  if (langBtn) { langBtn.textContent = uiLang === "tw" ? "简" : "繁"; langBtn.title = uiLang === "tw" ? "切换简体" : "切換繁體"; }
+  if (muteBtn) { muteBtn.textContent = muted ? "🔇" : "🔊"; muteBtn.title = muted ? L("开启声音") : L("静音"); }
 
   document.title = L("只能留一个") + " · " + catName + ` ${eraMeta[3]}–${eraMeta[4]}`;
   document.documentElement.lang = uiLang === "tw" ? "zh-Hant" : "zh-CN";
-  $("footLine").textContent = L("只能留一个") + " · " + L(eraMeta[1]) + " · " + (sb() ? L("已连接全球实时投票") : L("本地模式"));
 }
 
 function upd() {
@@ -737,10 +733,6 @@ async function renderPlay(instant) {
 
   $("yvert").textContent = cnYear(r.y);
   $("year").textContent = r.y;
-  $("prog").textContent = `${S.round + 1} / ${ROUNDS.length} ${L("年")}`;
-  $("hint").textContent = curCat === "music" && !showVotes && !instant
-    ? L("盲盒逐首试听模式：播完一首自动揭晓下一首，也可点「快进揭晓」立即显示全部。")
-    : L(T.hint);
 
   const g = $("grid"); g.innerHTML = "";
   const wizardOpen = !$("wizardOverlay").hidden;
@@ -764,16 +756,7 @@ async function renderPlay(instant) {
   $("fastBtn").textContent = L("⏩ 快进揭晓");
   $("newBtn").textContent = L("🔄 重置");
 
-  $("strip").innerHTML = ROUNDS.map((rr, i) =>
-    `<button class="sbtn ${i === S.round ? "cur" : ""} ${getPickedIndex(rr) != null ? "done" : ""}" data-i="${i}">${escHtml(rr.y)}${getPickedIndex(rr) != null ? " ✓" : ""}</button>`
-  ).join("");
-  for (const b of $("strip").children) b.onclick = () => {
-    pausedAfterVote = false; stopAudio(); S.round = +b.dataset.i; persist(); sel = null; render(false);
-  };
-
-  const fullYearCount = (CATALOGS[curCat]?.[r.y] || []).filter(it => fGenre === "all" || it.genre === fGenre).length;
-  $("covnote").textContent = L("本轮共") + " " + ROUNDS.length + " " + L("个年份") +
-    (fullYearCount > 10 ? ` · ${L("本年曲库共")} ${fullYearCount} ${L("首，已为你随机抽选 10 首")}` : ` · ${L("每年最多 10 选 1")}`);
+  (fullYearCount > 10 ? ` · ${L("本年曲库共")} ${fullYearCount} ${L("首，已为你随机抽选 10 首")}` : ` · ${L("每年最多 10 选 1")}`);
   upd();
 
   if (isSeqMusic) {
@@ -1099,6 +1082,7 @@ function render(instant) {
 let _drawWizRef = null;
 function openWizard(battleMode = false) {
   stopAudio();
+  const rail = $("sideRail"); if (rail) rail.hidden = true;
   const ov = $("wizardOverlay");
   ov.classList.remove("exiting");
   ov.hidden = false;
@@ -1166,6 +1150,10 @@ function openWizard(battleMode = false) {
       <div class="wiz-sec">03 · ${escHtml(L("选择年代跨度（每年随机最多 10 选 1）"))}</div>
       <div class="wiz-eras">${eraCards}</div>
       <button class="wiz-go" id="wizGoBtn">✨ ${escHtml(battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅"))} ➡️</button>
+      <div class="tmdb-mini">
+      <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
+      <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+    </div>
     `;
 
     for (const b of $("wizCard").querySelectorAll("[data-wt]")) b.onclick = () => {
@@ -1214,6 +1202,7 @@ function openWizard(battleMode = false) {
 
       ov.classList.add("exiting");
       setTimeout(() => {
+        const rail = $("sideRail"); if (rail) rail.hidden = false;
         ov.hidden = true;
         ov.classList.remove("exiting");
         $("stage").classList.remove("entering");
@@ -1434,6 +1423,25 @@ $("muteBtn").onclick = () => {
   renderNav();
 };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
+const sideRail = $("sideRail"), railToggle = $("railToggle");
+if (sideRail && railToggle) {
+  const closeRail = () => {
+    sideRail.classList.remove("open");
+    railToggle.setAttribute("aria-expanded", "false");
+  };
+  railToggle.onclick = (e) => {
+    e.stopPropagation();
+    const open = sideRail.classList.toggle("open");
+    railToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  };
+  document.addEventListener("click", (e) => {
+    if (sideRail.classList.contains("open") && !sideRail.contains(e.target)) closeRail();
+  });
+  ["rankBtn", "dmNavBtn"].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener("click", closeRail);
+  });
+}
 
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeModal(); return; }
