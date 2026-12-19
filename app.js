@@ -49,10 +49,10 @@ let curCat = ls("so_cat") || "music"; if (!CATS.some(c => c.id === curCat)) curC
 let fGenre = ls("so_genre") || "all";
 let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "all";
 
-let CATALOGS = {}, ITEMS_BY_ID = {}, TRIVIA = {};
+let CATALOGS = Object.create(null), ITEMS_BY_ID = Object.create(null), TRIVIA = Object.create(null);
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
 let seqActive = false, seqIdx = 0, seqSkipTimer = null;
-let votesMap = {}, rankCache = {}, dmChampion = null, curRankTab = "save", dmTotal = 0;
+let votesMap = Object.create(null), rankCache = Object.create(null), dmChampion = null, curRankTab = "save", dmTotal = 0;
 let au = new Audio(), playingEl = null, _sb = null;
 au.muted = muted;
 
@@ -134,18 +134,32 @@ function consumeTurnstileToken() {
 function parseBattleParam() {
   try {
     const raw = new URLSearchParams(location.search).get("b");
-    if (!raw) return null;
+    if (!raw || raw.length > 2048) return null;
     const parts = raw.split(".");
-    const cat = parts[0], era = parts[1] || "all";
+    const cat = parts[0];
+    const era = ERAS.some(e => e[0] === parts[1]) ? parts[1] : "all";
     const pairsStr = parts.length >= 5 ? parts[4] : parts[3];
     if (!cat || !pairsStr || !CATS.some(c => c.id === cat)) return null;
-    const picks = {};
-    pairsStr.split(",").forEach(seg => {
+
+    const prefixMap = { movie: "f", tv: "t", animation: "a", music: "m" };
+    const expectedPrefix = prefixMap[cat];
+    const picks = Object.create(null);
+
+    pairsStr.split(",").slice(0, 60).forEach(seg => {
       const [y, id] = seg.split(":");
-      if (y && id) picks[y] = id;
+      if (
+        y &&
+        id &&
+        /^\d{4}$/.test(y) &&
+        new RegExp(`^${expectedPrefix}${y}_\\d+$`).test(id)
+      ) {
+        picks[y] = id;
+      }
     });
     return Object.keys(picks).length ? { cat, era, picks } : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 let FRIEND_BATTLE = parseBattleParam();
 
@@ -286,6 +300,10 @@ async function fetchYearVotes(cat, year) {
 async function sendVote(cat, year, item, isDm = false) {
   const cl = sb(); if (!cl) return;
   const turnstileToken = await consumeTurnstileToken();
+  if (!turnstileToken) {
+    toast("Verification blocked or timed out. Disable ad-blockers or refresh and retry.");
+    return false;
+  }
   const { data, error } = await cl.functions.invoke("vote", {
     body: {
       item_id: item.id, category: cat, year: Number(year),
@@ -569,8 +587,8 @@ function openTrailer(it, year) {
       ? `<iframe class="tframe" src="https://www.youtube.com/embed/${safeKey}?autoplay=1" allowfullscreen></iframe>`
       : `<div class="note">${escHtml(L("暂未匹配到内置 YouTube 预告片，请点击下方直接搜索观看："))}</div>`}
     <div class="controls" style="margin-bottom:0;">
-      <a class="btn main" href="${bili}" target="_blank" rel="noopener">📺 ${escHtml(L("B站看预告片"))}</a>
-      <a class="btn" href="${yt}" target="_blank" rel="noopener">▶ ${escHtml(L("YouTube 搜预告"))}</a>
+      <a class="btn main" href="${bili}" target="_blank" rel="noopener noreferrer">📺 ${escHtml(L("B站看预告片"))}</a>
+      <a class="btn" href="${yt}" target="_blank" rel="noopener noreferrer">▶ ${escHtml(L("YouTube 搜预告"))}</a>
     </div>
   `);
 }
