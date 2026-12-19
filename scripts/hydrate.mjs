@@ -45,13 +45,20 @@ const ONLY_CATEGORY = (
   ""
 ).trim();
 
-// 手动兜底映射：key 格式为 `${category}:${year}:${sc}`
 const MANUAL_OVERRIDES = {
   "movie:2003:黑狗来了": { altQuery: "黑狗來了", altYear: 2004, tmdbType: "movie" },
-  "tv:1999:刑事侦缉档案IV": { tmdbId: 210560, tmdbType: "tv" },
   "tv:1995:壹号皇庭IV": { altQuery: "壹號皇庭", altYear: 1992, tmdbType: "tv" },
   "tv:2024:庆余年第二季": { altQuery: "庆余年", altYear: 2019, tmdbType: "tv" },
-  "animation:2019:重甲机神：神降临": { altQuery: "重甲機神：神降臨", altYear: 2019, tmdbType: "movie" }
+  "animation:2019:重甲机神：神降临": { altQuery: "重甲機神：神降臨", altYear: 2019, tmdbType: "movie" },
+  "tv:1999:刑事侦缉档案IV": { tmdbId: 210560, tmdbType: "tv", useBackdrop: true },
+  "tv:1981:长白山上": { altQuery: "長白山上", altYear: 1970, tmdbType: "tv" },
+  "animation:1980:好小子-红叶少棒": { altQuery: "紅葉少棒", altYear: 1980, tmdbType: "movie" },
+  "animation:1983:乌龙院": { altQuery: "烏龍院", altYear: 1984, tmdbType: "movie" },
+  "animation:1991:十万个为什么": { altQuery: "十萬個為什麼", tmdbType: "tv" },
+  "animation:1997:牙刷家族": { altQuery: "The Toothbrush Family", altYear: 1999, tmdbType: "tv" },
+  "animation:2000:新蓝皮鼠和大脸猫": { altQuery: "蓝皮鼠和大脸猫", altYear: 1994, tmdbType: "tv" },
+  "animation:2007:福娃奥运漫游记": { altQuery: "The Olympic Adventures of Fuwa", altYear: 2007, tmdbType: "tv" },
+  "animation:2013:开心超人大电影": { altQuery: "开心超人", altYear: 2013, tmdbType: "movie" }
 };
 
 let rateLimitHits = 0;
@@ -604,6 +611,8 @@ async function processCategory(category, missingReport) {
           const mediaType = hit.mediaType || (category === "tv" ? "tv" : "movie");
           if (hit.poster_path) {
             poster = `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
+          } else if (override?.useBackdrop && hit.backdrop_path) {
+            poster = `https://image.tmdb.org/t/p/w500${hit.backdrop_path}`;
           }
           if (hit.overview?.trim()) {
             overview = hit.overview.trim();
