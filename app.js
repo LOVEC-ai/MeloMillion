@@ -277,7 +277,7 @@ async function ensureCatalogLoaded(cat) {
   if (CATALOG_PROMISES[cat]) return CATALOG_PROMISES[cat];
   CATALOG_PROMISES[cat] = (async () => {
     try {
-      const r = await fetch(`./data/${cat}.json?v=23`);
+      const r = await fetch(`./data/${cat}.json?v=25`);
       if (r.ok) {
         CATALOGS[cat] = await r.json();
         Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -444,9 +444,9 @@ async function playSong(el, it, fromSeq = false) {
   if (muted) {
     if (fromSeq) {
       seqActive = false;
-      updateSeqBanner(`🔇 ${escHtml(L("当前已静音，请开启右上角声音后试听，或点击「快进揭晓」显示全部"))}`, true, false);
+      updateSeqBanner(`🔇 ${escHtml(L("当前已静音，请开启声音后试听，或点击「快进揭晓」显示全部"))}`, true, false);
     } else {
-      toast(L("当前已静音，点右上角 🔇 开启声音"));
+      toast(L("当前已静音，点 🔇 开启声音"));
     }
     return false;
   }
@@ -755,8 +755,6 @@ async function renderPlay(instant) {
 
   $("fastBtn").textContent = L("⏩ 快进揭晓");
   $("newBtn").textContent = L("🔄 重置");
-
-  (fullYearCount > 10 ? ` · ${L("本年曲库共")} ${fullYearCount} ${L("首，已为你随机抽选 10 首")}` : ` · ${L("每年最多 10 选 1")}`);
   upd();
 
   if (isSeqMusic) {
@@ -1495,7 +1493,7 @@ document.addEventListener("keydown", e => {
 
   (async () => {
     try {
-      const tr = await fetch("./data/trivia.json?v=23");
+      const tr = await fetch("./data/trivia.json?v=25");
       if (tr.ok) TRIVIA = await tr.json();
     } catch {}
   })();
