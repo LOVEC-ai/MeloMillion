@@ -43,7 +43,7 @@ jobs:
           fi
 
       - name: Install dependencies
-        run: npm install opencc-js --no-save
+        run: npm install opencc-js@1.4.2 --no-save --ignore-scripts
 
       - name: Run hydrator
         env:
