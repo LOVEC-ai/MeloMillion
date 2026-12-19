@@ -203,7 +203,6 @@ function itemTitle(it) {
   const sc = (it.sc || "").trim();
   const tc = (it.tc || "").trim();
   if (uiLang === "tw") {
-    // 只有当 tc 存在、未损坏且属于不同地区译名（例如《飯戲攻心》）时才直出 tc，其余一律用 OpenCC 自动转
     if (tc && !isBadTc(sc, tc) && (!sc || toCn(tc) !== toCn(sc))) return tc;
     return L(sc || tc);
   }
@@ -277,7 +276,7 @@ async function ensureCatalogLoaded(cat) {
   if (CATALOG_PROMISES[cat]) return CATALOG_PROMISES[cat];
   CATALOG_PROMISES[cat] = (async () => {
     try {
-      const r = await fetch(`./data/${cat}.json?v=25`);
+      const r = await fetch(`./data/${cat}.json?v=23`);
       if (r.ok) {
         CATALOGS[cat] = await r.json();
         Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -304,9 +303,8 @@ async function fetchYearVotes(cat, year) {
   if (data) data.forEach(d => { votesMap[`${cat}_${year}_${d.item_id}`] = d; });
 }
 
-/* 通过安全 Edge Function 安检门提交投票 */
 async function sendVote(cat, year, item, isDm = false) {
-  const cl = sb(); if (!cl) return;
+  const cl = sb(); if (!cl) return false;
   const turnstileToken = await consumeTurnstileToken();
   if (!turnstileToken) {
     toast("Verification blocked or timed out. Disable ad-blockers or refresh and retry.");
@@ -320,7 +318,7 @@ async function sendVote(cat, year, item, isDm = false) {
     }
   });
   if (error || data?.error) {
-    toast("❌ " + (data?.error || error?.message || "投票验证失败"));
+    toast("❌ " + (data?.error || error?.message || "Vote verification failed."));
     return false;
   }
   delete rankCache[`${cat}_save`];
@@ -444,9 +442,9 @@ async function playSong(el, it, fromSeq = false) {
   if (muted) {
     if (fromSeq) {
       seqActive = false;
-      updateSeqBanner(`🔇 ${escHtml(L("当前已静音，请开启声音后试听，或点击「快进揭晓」显示全部"))}`, true, false);
+      updateSeqBanner(`🔇 ${escHtml(L("当前已静音，请开启左侧栏声音后试听，或点击「快进揭晓」显示全部"))}`, true, false);
     } else {
-      toast(L("当前已静音，点 🔇 开启声音"));
+      toast(L("当前已静音，点左侧栏 🔇 开启声音"));
     }
     return false;
   }
@@ -720,7 +718,7 @@ async function renderPlay(instant) {
   timers.forEach(clearTimeout); timers = [];
   clearTimeout(seqSkipTimer);
   const keepSel = sel; sel = null; revealed = 0;
-  const T = THEMES[design], r = ROUNDS[S.round];
+  const r = ROUNDS[S.round];
   $("triviaBox").hidden = true;
   $("seqBanner").hidden = true;
   if (!r) { $("grid").innerHTML = `<div class="note">${escHtml(L("当前设定下暂无作品，请刷新页面重新选择玩法。"))}</div>`; return; }
@@ -755,6 +753,7 @@ async function renderPlay(instant) {
 
   $("fastBtn").textContent = L("⏩ 快进揭晓");
   $("newBtn").textContent = L("🔄 重置");
+
   upd();
 
   if (isSeqMusic) {
@@ -1150,9 +1149,9 @@ function openWizard(battleMode = false) {
       <div class="wiz-eras">${eraCards}</div>
       <button class="wiz-go" id="wizGoBtn">✨ ${escHtml(battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅"))} ➡️</button>
       <div class="tmdb-mini">
-      <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
-      <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-    </div>
+        <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
+        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
+      </div>
     `;
 
     for (const b of $("wizCard").querySelectorAll("[data-wt]")) b.onclick = () => {
@@ -1423,7 +1422,7 @@ $("muteBtn").onclick = () => {
   renderNav();
 };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
-const sideRail = $("sideRail"), railToggle = $("railToggle");
+
 const sideRail = $("sideRail"), railToggle = $("railToggle");
 if (sideRail && railToggle) {
   let railTimer = null;
@@ -1537,7 +1536,7 @@ document.addEventListener("keydown", e => {
 
   (async () => {
     try {
-      const tr = await fetch("./data/trivia.json?v=25");
+      const tr = await fetch("./data/trivia.json?v=23");
       if (tr.ok) TRIVIA = await tr.json();
     } catch {}
   })();
