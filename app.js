@@ -156,11 +156,22 @@ function buildBattleUrl() {
   return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
 }
 
-/* OpenCC 自动简繁转换 */
+const TC_NAME_FIXES = [
+  ["餘安安", "余安安"], ["餘文樂", "余文樂"], ["餘少群", "余少群"],
+  ["餘慕蓮", "余慕蓮"], ["餘家倫", "余家倫"], ["餘天", "余天"],
+  ["瀋海蓉", "沈海蓉"], ["瀋騰", "沈騰"], ["瀋殿霞", "沈殿霞"], ["瀋傲君", "沈傲君"]
+];
+function fixTcNames(str) {
+  let out = str;
+  for (const [w, r] of TC_NAME_FIXES) {
+    if (out.includes(w)) out = out.replaceAll(w, r);
+  }
+  return out;
+}
 function L(s) {
   if (!s) return "";
   if (uiLang !== "tw" || !window.OpenCC) return s;
-  try { conv = conv || OpenCC.Converter({ from: "cn", to: "tw" }); return conv(s); } catch { return s; }
+  try { conv = conv || OpenCC.Converter({ from: "cn", to: "tw" }); return fixTcNames(conv(s)); } catch { return s; }
 }
 function toCn(s) {
   if (!s) return "";
@@ -249,7 +260,7 @@ function playSfx(kind) {
 async function ensureCatalogLoaded(cat) {
   if (CATALOGS[cat]) return;
   try {
-    const r = await fetch(`./data/${cat}.json?v=22`, { cache: "no-store" });
+    const r = await fetch(`./data/${cat}.json?v=23`, { cache: "no-store" });
     if (r.ok) {
       CATALOGS[cat] = await r.json();
       Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -284,11 +295,12 @@ async function sendVote(cat, year, item, isDm = false) {
   });
   if (error || data?.error) {
     toast("❌ " + (data?.error || error?.message || "投票验证失败"));
-  } else {
-    delete rankCache[`${cat}_save`];
-    delete rankCache[`${cat}_dm`];
-    await fetchYearVotes(cat, year);
+    return false;
   }
+  delete rankCache[`${cat}_save`];
+  delete rankCache[`${cat}_dm`];
+  await fetchYearVotes(cat, year);
+  return true;
 }
 
 function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}`; }
@@ -375,7 +387,17 @@ async function resolveAudioUrl(el, it, forceRefresh = false) {
       const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=${country}&entity=song&limit=5`);
       if (!res.ok) continue;
       const json = await res.json();
-      const hit = json.results?.find(r => r.previewUrl);
+      const norm = s => String(s || "").toLowerCase().replace(/[\s·•:：\-—_()（）《》.,!?'\"，！？、。]+/g, "");
+      const qNorms = [it.sc, it.tc].map(norm).filter(Boolean);
+      const aNorm = norm(artist);
+      const hit = json.results?.find(r => {
+        if (!r.previewUrl) return false;
+        const tn = norm(r.trackName);
+        const an = norm(r.artistName);
+        const titleOk = qNorms.some(q => tn === q || (q.length >= 2 && (tn.includes(q) || q.includes(tn))));
+        const artistOk = !aNorm || aNorm === "群星" || an.includes(aNorm) || aNorm.includes(an);
+        return titleOk && artistOk;
+      });
       if (hit) {
         it.previewUrl = hit.previewUrl;
         if (!it.poster && hit.artworkUrl100) {
@@ -670,7 +692,9 @@ function upd() {
   $("saveBtn").disabled = !(r && sel != null && !saving);
 }
 
+let playRenderToken = 0;
 async function renderPlay(instant) {
+  const myToken = ++playRenderToken;
   timers.forEach(clearTimeout); timers = [];
   clearTimeout(seqSkipTimer);
   const keepSel = sel; sel = null; revealed = 0;
@@ -680,6 +704,7 @@ async function renderPlay(instant) {
   if (!r) { $("grid").innerHTML = `<div class="note">${escHtml(L("当前设定下暂无作品，请刷新页面重新选择玩法。"))}</div>`; return; }
 
   await fetchYearVotes(curCat, r.y);
+  if (myToken !== playRenderToken || view !== "play") return;
   const pickedIdx = getPickedIndex(r);
   const showVotes = pickedIdx != null;
   const totalVotes = r.items.reduce((s, it) => s + (votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0), 0);
@@ -755,7 +780,7 @@ function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
       <div class="y">${escHtml(p.y)}</div>
       ${p.s.poster ? `<img class="rart loaded" src="${escHtml(p.s.poster)}" alt=""/>` : ""}
       <div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div>
-      <span style="font-size:12px;opacity:.7;">${curCat === "music" ? "▶" : "🎬"}</span>
+      <span class="play" style="font-size:12px;opacity:.7;">${curCat === "music" ? "▶" : "🎬"}</span>
     </div>
   `).join("");
 
@@ -829,12 +854,14 @@ async function doSave() {
   playSfx("confirm");
   if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
 
-  await sendVote(curCat, r.y, item, false);
+  const voteOk = await sendVote(curCat, r.y, item, false);
   S.picks[r.y] = item.id;
   persist();
   saving = false;
   pausedAfterVote = true;
-  toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
+  if (voteOk) {
+    toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
+  }
   await renderPlay(true);
 }
 
@@ -1418,7 +1445,7 @@ document.addEventListener("keydown", e => {
   await Promise.all([
     (async () => {
       try {
-        const tr = await fetch("./data/trivia.json?v=22", { cache: "no-store" });
+        const tr = await fetch("./data/trivia.json?v=23", { cache: "no-store" });
         if (tr.ok) TRIVIA = await tr.json();
       } catch {}
     })(),
