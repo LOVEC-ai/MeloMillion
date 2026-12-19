@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https://image.tmdb.org https://*.mzstatic.com https://*.dzcdn.net https://i.ytimg.com data:; connect-src 'self' https://*.supabase.co https://itunes.apple.com https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com;">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https://image.tmdb.org https://*.mzstatic.com https://*.dzcdn.net https://i.ytimg.com data:; media-src 'self' https://*.apple.com https://*.mzstatic.com https://*.dzcdn.net; connect-src 'self' https://*.supabase.co https://itunes.apple.com https://cdn.jsdelivr.net https://challenges.cloudflare.com; frame-src https://www.youtube.com https://www.youtube-nocookie.com https://challenges.cloudflare.com; object-src 'none'; base-uri 'self'; form-action 'self';">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta property="og:type" content="website">
   <meta property="og:title" content="只能留一个 · 华语经典 1980–2026">
@@ -15,8 +15,8 @@
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect width='64' height='64' rx='14' fill='%23d9482b'/><text x='50%' y='54%' dominant-baseline='middle' text-anchor='middle' font-size='38' fill='%23f4e8d2' font-family='serif' font-weight='bold'>留</text></svg>"/>
 <link rel="preconnect" href="https://fonts.googleapis.com"/>
 <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@600;900&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet"/>
-<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.0.5/dist/umd/full.js" defer></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/opencc-js@1.4.2/dist/umd/full.js" integrity="sha384-cKTJQkVHLwFA1XQATuNYZWw3nqczFzkXaVXvA0RLP8DmLDj33hR0ec2v4BNkJeFN" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.min.js" integrity="sha384-V+KTTH5qFQ2FKXkwDJbJkd5KhuoOBeWMCGwL6IS/ahG129RyLqS6OGJVfo2DPCyJ" crossorigin="anonymous"></script>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none!important}
@@ -394,7 +394,7 @@ body[data-design="c"] #mclose{color:#8a8172}
 <footer id="foot">
   <span id="footLine"></span>
   <span class="tmdb-foot">
-    · <a href="https://www.themoviedb.org/" target="_blank" rel="noopener" class="tmdb-pill">TMDB</a>
+    · <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
     <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
   </span>
 </footer>
@@ -402,6 +402,6 @@ body[data-design="c"] #mclose{color:#8a8172}
 <div id="modal" hidden><div class="mbox"><button id="mclose" aria-label="关闭">✕</button><div id="mbody"></div></div></div>
 <div id="toast"></div>
 <div id="cfTurnstile" style="position:fixed;bottom:0;right:0;z-index:1;"></div>
-<script src="app.js?v=21" defer></script>
+<script src="app.js?v=22" defer></script>
 </body>
 </html>
