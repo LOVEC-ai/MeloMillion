@@ -271,15 +271,23 @@ function playSfx(kind) {
   } catch {}
 }
 
+const CATALOG_PROMISES = Object.create(null);
 async function ensureCatalogLoaded(cat) {
   if (CATALOGS[cat]) return;
-  try {
-    const r = await fetch(`./data/${cat}.json?v=23`, { cache: "no-store" });
-    if (r.ok) {
-      CATALOGS[cat] = await r.json();
-      Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
+  if (CATALOG_PROMISES[cat]) return CATALOG_PROMISES[cat];
+  CATALOG_PROMISES[cat] = (async () => {
+    try {
+      const r = await fetch(`./data/${cat}.json?v=23`);
+      if (r.ok) {
+        CATALOGS[cat] = await r.json();
+        Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
+      }
+    } catch {}
+    finally {
+      delete CATALOG_PROMISES[cat];
     }
-  } catch {}
+  })();
+  return CATALOG_PROMISES[cat];
 }
 
 function sb() {
@@ -1458,27 +1466,29 @@ document.addEventListener("keydown", e => {
   }
 });
 
-(async () => {
+(() => {
   const initialCat = FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
-  await Promise.all([
-    (async () => {
-      try {
-        const tr = await fetch("./data/trivia.json?v=23", { cache: "no-store" });
-        if (tr.ok) TRIVIA = await tr.json();
-      } catch {}
-    })(),
-    ensureCatalogLoaded(initialCat)
-  ]);
-
   if (FRIEND_BATTLE) {
-    curCat = FRIEND_BATTLE.cat; fEra = FRIEND_BATTLE.era; fGenre = "all";
+    curCat = FRIEND_BATTLE.cat;
+    fEra = FRIEND_BATTLE.era;
+    fGenre = "all";
   }
 
   S = loadState();
-  ROUNDS = buildRounds();
-  if (S.round < 0) S.round = 0;
-  view = S.round >= ROUNDS.length ? "result" : "play";
-  render(false);
-  initTurnstile();
+  renderNav();
   openWizard(!!FRIEND_BATTLE);
+  initTurnstile();
+
+  ensureCatalogLoaded(initialCat).then(() => {
+    if (FRIEND_BATTLE && !$("wizardOverlay").hidden && _drawWizRef) {
+      _drawWizRef();
+    }
+  });
+
+  (async () => {
+    try {
+      const tr = await fetch("./data/trivia.json?v=23");
+      if (tr.ok) TRIVIA = await tr.json();
+    } catch {}
+  })();
 })();
