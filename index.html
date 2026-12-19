@@ -310,6 +310,158 @@ body[data-design="c"] #mclose{color:#8a8172}
 .seq-next:hover{background:var(--acc);color:#fff}
 .seq-prog{height:4px;border-radius:999px;background:rgba(128,128,128,.22);overflow:hidden;margin-top:8px}
 .seq-fill{height:100%;width:0%;background:var(--acc);transition:width .15s linear}
+
+/* Immersive full-stage layout & invisible scrollbar */
+html, body {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar {
+  display: none;
+}
+#stage {
+  padding: 24px 20px 36px;
+}
+.stage-top {
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+}
+body[data-design="a"] .ynum {
+  display: flex;
+  align-items: center;
+  min-height: 96px;
+}
+body[data-design="a"] .hdisc {
+  top: 50%;
+  margin-top: -48px;
+}
+#seqBanner {
+  margin: 0 0 14px;
+}
+.dock-wrap {
+  bottom: 12px;
+  margin-top: 18px;
+}
+
+/* Minimal translucent auto-hide left sidebar */
+#sideRail {
+  position: fixed;
+  left: 0;
+  top: 50%;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  transform: translate(calc(-100% + 18px), -50%);
+  opacity: .42;
+  transition: transform .28s cubic-bezier(.2,.9,.3,1), opacity .25s ease;
+}
+#sideRail:hover,
+#sideRail:focus-within,
+#sideRail.open {
+  transform: translate(10px, -50%);
+  opacity: 1;
+}
+.rail-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 6px;
+  border-radius: 16px;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  background: rgba(20, 14, 8, .42);
+  border: 1px solid rgba(201, 162, 39, .24);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+}
+body[data-design="b"] .rail-body {
+  background: rgba(8, 12, 26, .46);
+  border-color: rgba(37, 232, 255, .28);
+}
+body[data-design="c"] .rail-body {
+  background: rgba(251, 247, 236, .58);
+  border-color: rgba(38, 34, 28, .18);
+  box-shadow: 0 8px 24px rgba(38, 34, 28, .12);
+}
+.rbtn {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 11px;
+  background: transparent;
+  color: inherit;
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background .2s, transform .2s;
+}
+.rbtn:hover {
+  background: rgba(255, 255, 255, .14);
+  transform: scale(1.08);
+}
+body[data-design="c"] .rbtn:hover {
+  background: rgba(38, 34, 28, .09);
+}
+#railToggle {
+  width: 18px;
+  height: 54px;
+  border: 1px solid rgba(255, 255, 255, .16);
+  border-left: none;
+  border-radius: 0 12px 12px 0;
+  background: rgba(20, 14, 8, .35);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: inherit;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background .2s;
+}
+body[data-design="b"] #railToggle {
+  background: rgba(8, 12, 26, .4);
+  border-color: rgba(37, 232, 255, .25);
+}
+body[data-design="c"] #railToggle {
+  background: rgba(251, 247, 236, .55);
+  border-color: rgba(38, 34, 28, .18);
+}
+#sideRail.open #railToggle {
+  transform: rotate(180deg);
+  border-radius: 12px 0 0 12px;
+  border-right: none;
+  border-left: 1px solid rgba(255, 255, 255, .16);
+}
+#railToggle:hover {
+  background: rgba(255, 255, 255, .18);
+}
+
+/* Subtle TMDB attribution line for wizard & result screen */
+.tmdb-mini {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  opacity: .52;
+  line-height: 1.5;
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  body[data-design="a"] .ynum {
+    min-height: auto;
+  }
+  #railToggle {
+    width: 20px;
+    height: 60px;
+  }
+}
+  
 </style>
 </head>
 <body data-design="a">
@@ -320,19 +472,15 @@ body[data-design="c"] #mclose{color:#8a8172}
   <div class="wiz-card" id="wizCard"></div>
 </div>
 
-<header id="nav">
-  <div class="brand">
-    <div class="mark" id="brandMark">留</div>
-    <div id="brandtxt"></div>
-    <span class="mode-pill" id="modeBadge"></span>
+<aside id="sideRail" aria-label="快捷操作" hidden>
+  <div class="rail-body">
+    <button id="rankBtn" class="rbtn" type="button" aria-label="榜单">🏆</button>
+    <button id="dmNavBtn" class="rbtn" type="button" aria-label="决斗">⚔️</button>
+    <button id="langBtn" class="rbtn" type="button" aria-label="繁简切换">繁</button>
+    <button id="muteBtn" class="rbtn" type="button" aria-label="声音开关">🔊</button>
   </div>
-  <div class="ntools">
-    <button id="rankBtn" class="mbtn">🏆</button>
-    <button id="dmNavBtn" class="mbtn">⚔️</button>
-    <button id="langBtn" class="mbtn" aria-label="繁简切换">繁</button>
-    <button id="muteBtn" class="mbtn" aria-label="声音开关">🔊</button>
-  </div>
-</header>
+  <button id="railToggle" type="button" aria-label="展开操作栏" aria-expanded="false">›</button>
+</aside>
 
 <main id="stage">
   <section id="play">
@@ -342,8 +490,6 @@ body[data-design="c"] #mclose{color:#8a8172}
         <div class="ynum">
           <div class="hdisc"></div>
           <div id="year"></div>
-          <div id="prog"></div>
-          <div class="yhint" id="hint"></div>
         </div>
       </div>
     </div>
@@ -359,9 +505,6 @@ body[data-design="c"] #mclose{color:#8a8172}
         <button id="newBtn" class="btn"></button>
       </div>
     </div>
-
-    <div id="strip"></div>
-    <div class="note" id="covnote"></div>
   </section>
 
   <section id="result" hidden>
@@ -372,6 +515,10 @@ body[data-design="c"] #mclose{color:#8a8172}
       <button id="posterBtn" class="btn"></button>
       <button id="dmBtn" class="btn"></button>
       <button id="againBtn" class="btn"></button>
+    </div>
+    <div class="tmdb-mini">
+      <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
+      <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
     </div>
   </section>
 
@@ -391,17 +538,9 @@ body[data-design="c"] #mclose{color:#8a8172}
   </section>
 </main>
 
-<footer id="foot">
-  <span id="footLine"></span>
-  <span class="tmdb-foot">
-    · <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
-    <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-  </span>
-</footer>
-
 <div id="modal" hidden><div class="mbox"><button id="mclose" aria-label="关闭">✕</button><div id="mbody"></div></div></div>
 <div id="toast"></div>
 <div id="cfTurnstile" style="position:fixed;bottom:0;right:0;z-index:1;"></div>
-<script src="app.js?v=23" defer></script>
+<script src="app.js?v=24" defer></script>
 </body>
 </html>
