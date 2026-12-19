@@ -2,15 +2,48 @@ import fs from "fs";
 import path from "path";
 import OpenCC from "opencc-js";
 
-const toTc = OpenCC.Converter({ from: "cn", to: "tw" });
+const rawToTc = OpenCC.Converter({ from: "cn", to: "tw" });
 
-const TMDB_KEY = process.env.TMDB_API_KEY;
+// 修正 opencc-js (cn -> tw) 常见的演员姓氏/专名误转，避免影响如「瀋陽」等地名
+const TC_NAME_FIXES = [
+  ["餘安安", "余安安"],
+  ["餘文樂", "余文樂"],
+  ["餘少群", "余少群"],
+  ["餘慕蓮", "余慕蓮"],
+  ["餘家倫", "余家倫"],
+  ["餘天", "余天"],
+  ["瀋海蓉", "沈海蓉"],
+  ["瀋騰", "沈騰"],
+  ["瀋殿霞", "沈殿霞"],
+  ["瀋傲君", "沈傲君"]
+];
+
+function toTc(str = "") {
+  let out = rawToTc(String(str));
+  for (const [wrong, right] of TC_NAME_FIXES) {
+    if (out.includes(wrong)) out = out.replaceAll(wrong, right);
+  }
+  return out;
+}
+
+const TMDB_KEY = (process.env.TMDB_API_KEY || process.env.TMDB_KEY || "").trim();
 const TMDB_BASE = "https://api.themoviedb.org/3";
 const CATEGORIES = ["movie", "tv", "animation", "music"];
+const ID_PREFIX = {
+  movie: "f",
+  tv: "t",
+  animation: "a",
+  music: "m"
+};
 
 const args = process.argv.slice(2);
-const RETRY_MISSING = args.includes("--retry-missing") || process.env.RETRY_MISSING === "true";
-const ONLY_CATEGORY = args.find((a) => a.startsWith("--category="))?.split("=")[1] || process.env.ONLY_CATEGORY || "";
+const RETRY_MISSING =
+  args.includes("--retry-missing") || process.env.RETRY_MISSING === "true";
+const ONLY_CATEGORY = (
+  args.find((a) => a.startsWith("--category="))?.split("=")[1] ||
+  process.env.ONLY_CATEGORY ||
+  ""
+).trim();
 
 // 手动兜底映射：key 格式为 `${category}:${year}:${sc}`
 const MANUAL_OVERRIDES = {
@@ -21,44 +54,105 @@ const MANUAL_OVERRIDES = {
   "animation:2019:重甲机神：神降临": { altQuery: "重甲機神：神降臨", altYear: 2019, tmdbType: "movie" }
 };
 
+let rateLimitHits = 0;
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function maskSecret(url = "") {
+  return String(url).replace(/api_key=[^&]+/gi, "api_key=***");
+}
+
 function normalizeText(str = "") {
-  return str
+  return String(str)
     .toLowerCase()
-    .replace(/[\s·•:：\-—_()（）《》「」『』.,!?'"`]+/g, "")
+    .replace(/[\s\u3000·•:：\-—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
     .trim();
 }
 
 function isChineseOrigin(item) {
   const langs = ["zh", "cn", "yue", "bo"];
   if (langs.includes(item.original_language)) return true;
-  if (Array.isArray(item.origin_country) && item.origin_country.some((c) => ["CN", "HK", "TW", "MO"].includes(c))) {
+  if (
+    Array.isArray(item.origin_country) &&
+    item.origin_country.some((c) => ["CN", "HK", "TW", "MO"].includes(c))
+  ) {
     return true;
   }
   return false;
 }
 
+function hasTitleOverlap(hit, candidates) {
+  const titles = [
+    hit?.title,
+    hit?.name,
+    hit?.original_title,
+    hit?.original_name
+  ]
+    .map(normalizeText)
+    .filter(Boolean);
+  return candidates.some(
+    (c) => c && titles.some((t) => t === c || t.includes(c) || c.includes(t))
+  );
+}
+
 async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetch(url, { headers: { "User-Agent": "MeloMillion-Hydrator/2.0" } });
+      const res = await fetch(url, {
+        headers: { "User-Agent": "MeloMillion-Hydrator/2.1" }
+      });
+
+      if (res.status === 401) {
+        throw new Error(`鉴权失败 (401)：${maskSecret(url)}`);
+      }
+
       if (res.status === 429 || res.status === 403) {
+        rateLimitHits++;
         if (attempt < retries) {
           const waitMs = baseDelay * Math.pow(2, attempt);
           console.warn(`⚠️ 限流 (${res.status})，等待 ${waitMs / 1000}s 后重试...`);
           await sleep(waitMs);
           continue;
         }
+        console.warn(`⚠️ 连续限流放弃 (${res.status})：${maskSecret(url)}`);
         return { rateLimited: true, data: null };
       }
-      if (!res.ok) return { rateLimited: false, data: null };
+
+      if (!res.ok) {
+        if (res.status !== 404) {
+          console.warn(`⚠️ 请求失败 (${res.status})：${maskSecret(url)}`);
+        }
+        return { rateLimited: false, data: null };
+      }
+
       return { rateLimited: false, data: await res.json() };
-    } catch {
-      if (attempt < retries) await sleep(1500);
+    } catch (err) {
+      if (String(err?.message || "").includes("鉴权失败 (401)")) throw err;
+      if (attempt < retries) {
+        await sleep(1500);
+      } else {
+        console.warn(`⚠️ 网络错误：${maskSecret(url)} (${err?.message || err})`);
+      }
     }
   }
   return { rateLimited: false, data: null };
+}
+
+async function verifyTmdbKey() {
+  if (!TMDB_KEY) {
+    throw new Error("缺少 TMDB_API_KEY（或 TMDB_KEY），已中止运行以防覆写现有数据。");
+  }
+  const { data, rateLimited } = await fetchJsonWithRetry(
+    `${TMDB_BASE}/configuration?api_key=${TMDB_KEY}`,
+    { retries: 2, baseDelay: 2000 }
+  );
+  if (rateLimited) {
+    throw new Error("TMDB /configuration 预检被限流，已中止运行。");
+  }
+  if (!data?.images) {
+    throw new Error("TMDB API 预检失败（未返回有效配置），请检查密钥与网络。");
+  }
+  console.log("✅ TMDB API 密钥预检通过");
 }
 
 async function fetchTmdbById(type, id) {
@@ -70,41 +164,72 @@ async function fetchTmdbById(type, id) {
   return { ...data, mediaType: type };
 }
 
-async function searchTmdbEndpoint(type, query, year, strictYear = true) {
+async function searchTmdbEndpoint(type, query, year, strictYear = true, targetTitles = []) {
   if (!TMDB_KEY || !query) return null;
   const url =
     `${TMDB_BASE}/search/${type}?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=zh-CN` +
-    (strictYear && year ? `&${type === "movie" ? "primary_release_year" : "first_air_date_year"}=${year}` : "");
+    (strictYear && year
+      ? `&${type === "movie" ? "primary_release_year" : "first_air_date_year"}=${year}`
+      : "");
 
   const { data } = await fetchJsonWithRetry(url);
   if (!data?.results?.length) return null;
 
-  const chineseResults = data.results.filter(isChineseOrigin);
-  if (!chineseResults.length) return null;
-
   const normQuery = normalizeText(query);
-  const scored = chineseResults.map((r) => {
-    const title = normalizeText(r.title || r.name || "");
-    const orig = normalizeText(r.original_title || r.original_name || "");
-    const dStr = r.release_date || r.first_air_date || "";
-    const y = dStr ? Number(dStr.slice(0, 4)) : 0;
-    const yearDiff = year && y ? Math.abs(y - Number(year)) : 99;
+  const normTargets = [...new Set([normQuery, ...targetTitles.map(normalizeText)].filter(Boolean))];
 
-    let score = 0;
-    if (title === normQuery || orig === normQuery) score += 100;
-    else if (title.includes(normQuery) || orig.includes(normQuery)) score += 40;
-    if (yearDiff === 0) score += 60;
-    else if (yearDiff <= 2) score += 35;
-    else if (yearDiff <= 5) score += 10;
-    if (r.poster_path) score += 20;
-    return { r, score, yearDiff };
-  });
+  const scoreCandidates = (list) =>
+    list
+      .map((r) => {
+        const title = normalizeText(r.title || r.name || "");
+        const orig = normalizeText(r.original_title || r.original_name || "");
+        const dStr = r.release_date || r.first_air_date || "";
+        const y = dStr ? Number(dStr.slice(0, 4)) : 0;
+        const yearDiff = year && y ? Math.abs(y - Number(year)) : 99;
 
-  scored.sort((a, b) => b.score - a.score);
-  const best = scored[0];
-  if (!strictYear && year && best.score < 100 && best.yearDiff > 6) return null;
+        let score = 0;
+        const exactHit = normTargets.some((t) => title === t || orig === t);
+        const partialHit = normTargets.some(
+          (t) => t.length >= 2 && (title.includes(t) || orig.includes(t))
+        );
 
-  return { ...best.r, mediaType: type };
+        if (exactHit) score += 100;
+        else if (partialHit) score += 40;
+        else if (title && normQuery && normQuery.includes(title) && title.length >= 2) score += 20;
+
+        if (yearDiff === 0) score += 60;
+        else if (yearDiff <= 2) score += 35;
+        else if (yearDiff <= 5) score += 10;
+        else if (yearDiff > 10) score -= 40;
+
+        if (r.poster_path) score += 20;
+        return { r, score, yearDiff, exactHit };
+      })
+      .sort((a, b) => b.score - a.score);
+
+  const chineseResults = data.results.filter(isChineseOrigin);
+  if (chineseResults.length) {
+    const best = scoreCandidates(chineseResults)[0];
+    if (best) {
+      const rejectFarYear =
+        !strictYear && year && best.yearDiff > 6 && !(best.exactHit && best.yearDiff <= 10);
+      if (!rejectFarYear && best.score >= 40) {
+        return { ...best.r, mediaType: type };
+      }
+    }
+  }
+
+  // 兜底：部分合拍/多语片在 TMDB 上未标中文或港台地区，仅在标题精确命中且年份差 <= 1 且有海报时放行
+  if (year) {
+    const exactFallback = scoreCandidates(data.results).find(
+      (x) => x.exactHit && x.yearDiff <= 1 && x.r.poster_path
+    );
+    if (exactFallback) {
+      return { ...exactFallback.r, mediaType: type };
+    }
+  }
+
+  return null;
 }
 
 function buildFallbackQueries(sc, tc) {
@@ -113,7 +238,10 @@ function buildFallbackQueries(sc, tc) {
 
   const stripSuffix = (s) =>
     s
-      .replace(/\s*(第[一二三四五六七八九十百\d]+[季部辑集]|[IVX]{1,4}|[2-9])$/g, "")
+      .replace(
+        /\s*(第[一二三四五六七八九十百\d]+[季部辑集]|续集|續集|完结篇|完結篇|剧场版|劇場版|年番|[IVX]{1,4}|[2-9])$/g,
+        ""
+      )
       .trim();
 
   for (const base of [sc, tc].filter(Boolean)) {
@@ -121,7 +249,20 @@ function buildFallbackQueries(sc, tc) {
     if (stripped && stripped !== base) out.push(stripped);
 
     const subMain = base.split(/[：:·]/)[0].trim();
-    if (subMain && subMain !== base && subMain.length >= 2) out.push(subMain);
+    if (subMain && subMain !== base && subMain.length >= 2) {
+      out.push(subMain);
+      const subStripped = stripSuffix(subMain);
+      if (subStripped && subStripped !== subMain && subStripped.length >= 2) {
+        out.push(subStripped);
+      }
+    }
+
+    if (base.includes("之")) {
+      const zhiMain = base.split("之")[0].trim();
+      if (zhiMain && zhiMain !== base && zhiMain.length >= 3) {
+        out.push(zhiMain);
+      }
+    }
   }
 
   return [...new Set(out)];
@@ -130,39 +271,44 @@ function buildFallbackQueries(sc, tc) {
 async function searchTmdbMedia(category, sc, year, tc) {
   const override = MANUAL_OVERRIDES[`${category}:${year}:${sc}`];
   if (override?.tmdbId) {
-    return await fetchTmdbById(override.tmdbType || (category === "tv" ? "tv" : "movie"), override.tmdbId);
+    return await fetchTmdbById(
+      override.tmdbType || (category === "tv" ? "tv" : "movie"),
+      override.tmdbId
+    );
   }
 
-  const types =
-    override?.tmdbType
-      ? [override.tmdbType]
-      : category === "movie"
-        ? ["movie"]
-        : category === "tv"
-          ? ["tv"]
-          : ["movie", "tv"];
+  const types = override?.tmdbType
+    ? [override.tmdbType]
+    : category === "movie"
+    ? ["movie"]
+    : category === "tv"
+    ? ["tv"]
+    : ["movie", "tv"];
 
   const targetYear = override?.altYear || year;
+  const targetTitles = [override?.altQuery, sc, tc].filter(Boolean);
   const queries = override?.altQuery
     ? [override.altQuery, sc, ...buildFallbackQueries(sc, tc)]
     : [sc, ...buildFallbackQueries(sc, tc)];
 
-  for (const q of [...new Set(queries)]) {
+  const uniqQueries = [...new Set(queries)];
+
+  for (const q of uniqQueries) {
     for (const type of types) {
-      const hit = await searchTmdbEndpoint(type, q, targetYear, true);
+      const hit = await searchTmdbEndpoint(type, q, targetYear, true, targetTitles);
       if (hit?.poster_path) return hit;
     }
   }
 
-  for (const q of [...new Set(queries)]) {
+  for (const q of uniqQueries) {
     for (const type of types) {
-      const hit = await searchTmdbEndpoint(type, q, targetYear, false);
+      const hit = await searchTmdbEndpoint(type, q, targetYear, false, targetTitles);
       if (hit?.poster_path) return hit;
     }
   }
 
   for (const type of types) {
-    const hit = await searchTmdbEndpoint(type, sc, targetYear, false);
+    const hit = await searchTmdbEndpoint(type, sc, targetYear, false, targetTitles);
     if (hit) return hit;
   }
 
@@ -171,31 +317,51 @@ async function searchTmdbMedia(category, sc, year, tc) {
 
 async function fetchTmdbDetails(type, id, lang = "zh-CN") {
   if (!TMDB_KEY || !id) return null;
-  const { data } = await fetchJsonWithRetry(`${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${lang}`);
+  const { data } = await fetchJsonWithRetry(
+    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${lang}`
+  );
   return data;
 }
 
 async function fetchTmdbTrailer(type, id) {
   if (!TMDB_KEY || !id) return null;
-  const { data } = await fetchJsonWithRetry(`${TMDB_BASE}/${type}/${id}/videos?api_key=${TMDB_KEY}`);
-  const yt = data?.results?.find((v) => v.site === "YouTube" && v.type === "Trailer")
-    || data?.results?.find((v) => v.site === "YouTube");
+  const { data } = await fetchJsonWithRetry(
+    `${TMDB_BASE}/${type}/${id}/videos?api_key=${TMDB_KEY}`
+  );
+  const yt =
+    data?.results?.find((v) => v.site === "YouTube" && v.type === "Trailer") ||
+    data?.results?.find((v) => v.site === "YouTube");
   return yt ? yt.key : null;
 }
 
-function matchTrack(result, candidates, artistCandidates) {
+function scoreItunesTrack(result, normTitles, normArtists, year) {
   const tName = normalizeText(result.trackName || "");
   const aName = normalizeText(result.artistName || "");
-  if (candidates.some((c) => tName && (tName === c || tName.includes(c) || c.includes(tName)))) {
-    return true;
+  if (!tName) return -1;
+
+  let score = 0;
+  if (normTitles.some((c) => tName === c)) score += 100;
+  else if (normTitles.some((c) => c.length >= 2 && (tName.includes(c) || c.includes(tName)))) score += 45;
+  else return -1; // 必须歌名命中，杜绝只按歌手误抓其他歌曲
+
+  if (normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)))) {
+    score += 60;
   }
-  if (artistCandidates.some((ac) => ac && aName.includes(ac) && result.previewUrl)) {
-    return true;
+  if (result.previewUrl) score += 20;
+
+  const relYear = result.releaseDate ? Number(String(result.releaseDate).slice(0, 4)) : 0;
+  if (year && relYear) {
+    const diff = Math.abs(relYear - Number(year));
+    if (diff === 0) score += 30;
+    else if (diff === 1) score += 20;
+    else if (diff === 2) score += 10;
+    else if (diff > 5) score -= 10;
   }
-  return false;
+
+  return score;
 }
 
-async function fetchItunesFast(sc, tc, creator) {
+async function fetchItunesFast(sc, tc, creator, year) {
   const artistParts = (creator || "")
     .split(/[/|、&]/)
     .map((s) => s.trim())
@@ -209,20 +375,29 @@ async function fetchItunesFast(sc, tc, creator) {
     tc && tc !== sc ? tc : ""
   ].filter(Boolean);
 
-  const normTitles = [...new Set([sc, tc].filter(Boolean).map(normalizeText))];
-  const normArtists = [...new Set(artistParts.map(normalizeText))];
+  const normTitles = [...new Set([sc, tc].filter(Boolean).map(normalizeText).filter(Boolean))];
+  const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
 
   for (const country of ["TW", "HK", "US"]) {
     for (const term of [...new Set(searchTerms)]) {
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=15&country=${country}`;
-      const { data } = await fetchJsonWithRetry(url, { retries: 3, baseDelay: 4000 });
+      const { data, rateLimited } = await fetchJsonWithRetry(url, {
+        retries: 3,
+        baseDelay: 4000
+      });
+      if (rateLimited) await sleep(2000);
       if (!data?.results?.length) continue;
 
-      const exact = data.results.find((r) => matchTrack(r, normTitles, normArtists)) || data.results[0];
-      if (exact) {
+      const ranked = data.results
+        .map((r) => ({ r, score: scoreItunesTrack(r, normTitles, normArtists, year) }))
+        .filter((x) => x.score >= 45)
+        .sort((a, b) => b.score - a.score);
+
+      const best = ranked[0]?.r;
+      if (best) {
         return {
-          poster: exact.artworkUrl100 ? exact.artworkUrl100.replace("100x100bb", "600x600bb") : null,
-          previewUrl: exact.previewUrl || null
+          poster: best.artworkUrl100 ? best.artworkUrl100.replace("100x100bb", "600x600bb") : null,
+          previewUrl: best.previewUrl || null
         };
       }
     }
@@ -231,17 +406,38 @@ async function fetchItunesFast(sc, tc, creator) {
 }
 
 async function fetchDeezerCover(sc, tc, creator) {
-  const primaryArtist = (creator || "").split(/[/|、]/)[0].trim();
+  const artistParts = (creator || "")
+    .split(/[/|、&]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const primaryArtist = artistParts[0] || "";
   const queries = [
     `${sc} ${primaryArtist}`.trim(),
     tc && tc !== sc ? `${tc} ${primaryArtist}`.trim() : "",
     sc
   ].filter(Boolean);
 
+  const normTitles = [...new Set([sc, tc].filter(Boolean).map(normalizeText).filter(Boolean))];
+  const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
+
   for (const q of [...new Set(queries)]) {
     const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=5`;
     const { data } = await fetchJsonWithRetry(url, { retries: 2, baseDelay: 1500 });
-    const hit = data?.data?.[0];
+    const list = data?.data || [];
+    if (!list.length) continue;
+
+    const hit = list.find((item) => {
+      const tName = normalizeText(item.title || item.title_short || "");
+      const aName = normalizeText(item.artist?.name || "");
+      const titleOk = normTitles.some(
+        (c) => tName && (tName === c || (c.length >= 2 && (tName.includes(c) || c.includes(tName))))
+      );
+      const artistOk =
+        !normArtists.length ||
+        normArtists.some((ac) => ac && (aName.includes(ac) || ac.includes(aName)));
+      return titleOk && artistOk;
+    });
+
     if (hit?.album) {
       return hit.album.cover_xl || hit.album.cover_big || hit.album.cover_medium || null;
     }
@@ -274,15 +470,28 @@ function parseRawItem(rawItem) {
   };
 }
 
+function writeJsonAtomic(filePath, data) {
+  const tmpPath = `${filePath}.tmp`;
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf8");
+  fs.renameSync(tmpPath, filePath);
+}
+
 async function processCategory(category, missingReport) {
   const rawPath = path.join("data", "raw", `${category}.json`);
   const outPath = path.join("data", `${category}.json`);
-  if (!fs.existsSync(rawPath)) return;
+  if (!fs.existsSync(rawPath)) {
+    console.warn(`⚠️ 找不到原始文件：${rawPath}`);
+    return;
+  }
 
   const rawData = JSON.parse(fs.readFileSync(rawPath, "utf8"));
   let existingData = {};
   if (fs.existsSync(outPath)) {
-    try { existingData = JSON.parse(fs.readFileSync(outPath, "utf8")); } catch {}
+    try {
+      existingData = JSON.parse(fs.readFileSync(outPath, "utf8"));
+    } catch {
+      console.warn(`⚠️ 现有文件解析失败，将重建：${outPath}`);
+    }
   }
 
   const outData = {};
@@ -291,15 +500,27 @@ async function processCategory(category, missingReport) {
   for (const year of years) {
     outData[year] = [];
     const list = rawData[year] || [];
+    const existingList = existingData[year] || [];
 
     for (let i = 0; i < list.length; i++) {
       const parsed = parseRawItem(list[i]);
-      const id = `${category[0]}${year}_${i + 1}`;
-      const existing = (existingData[year] || []).find((x) => x.id === id) || {};
+      const id = `${ID_PREFIX[category]}${year}_${i + 1}`;
+      const legacyId = `${category[0]}${year}_${i + 1}`;
+
+      // 优先按正确前缀匹配；若电影正从 m* 迁回 f*，按旧 ID + 同名兜底保留缓存
+      const existing =
+        existingList.find((x) => x.id === id) ||
+        (legacyId !== id
+          ? existingList.find((x) => {
+              const t = (x.sc || x.tc || "").trim();
+              return x.id === legacyId && (t === parsed.sc || t === parsed.tc);
+            })
+          : null) ||
+        {};
 
       if (!parsed.sc) {
         missingReport.push(`[${category} ${year} #${i + 1}] 缺少标题 (已跳过)`);
-        if (Object.keys(existing).length > 0) outData[year].push(existing);
+        if (Object.keys(existing).length > 0) outData[year].push({ ...existing, id });
         continue;
       }
 
@@ -310,8 +531,12 @@ async function processCategory(category, missingReport) {
 
       const override = MANUAL_OVERRIDES[`${category}:${year}:${parsed.sc}`];
 
-      const cacheComplete = sameItemAsCache && existing.poster &&
-        (category === "music" ? Boolean(existing.previewUrl) : Boolean(existing.tmdbId && existing.overview));
+      const cacheComplete =
+        sameItemAsCache &&
+        existing.poster &&
+        (category === "music"
+          ? Boolean(existing.previewUrl)
+          : Boolean(existing.tmdbId && existing.overview));
 
       if (cacheComplete && (!RETRY_MISSING || !override)) {
         outData[year].push({
@@ -328,15 +553,15 @@ async function processCategory(category, missingReport) {
         continue;
       }
 
-      let poster = sameItemAsCache ? (existing.poster || null) : null;
-      let overview = sameItemAsCache ? (existing.overview || "") : "";
-      let previewUrl = sameItemAsCache ? (existing.previewUrl || null) : null;
-      let trailerKey = sameItemAsCache ? (existing.trailerKey || "") : "";
-      let tmdbId = sameItemAsCache ? (existing.tmdbId || null) : null;
+      let poster = sameItemAsCache ? existing.poster || null : null;
+      let overview = sameItemAsCache ? existing.overview || "" : "";
+      let previewUrl = sameItemAsCache ? existing.previewUrl || null : null;
+      let trailerKey = sameItemAsCache ? existing.trailerKey || "" : "";
+      let tmdbId = sameItemAsCache ? existing.tmdbId || null : null;
 
       if (category === "music") {
         if (!poster || !previewUrl) {
-          const hit = await fetchItunesFast(parsed.sc, parsed.tc, parsed.creator);
+          const hit = await fetchItunesFast(parsed.sc, parsed.tc, parsed.creator, year);
           if (hit) {
             if (!poster && hit.poster) poster = hit.poster;
             if (!previewUrl && hit.previewUrl) previewUrl = hit.previewUrl;
@@ -351,9 +576,23 @@ async function processCategory(category, missingReport) {
       } else {
         let hit = null;
         if (override?.tmdbId) {
-          hit = await fetchTmdbById(override.tmdbType || (category === "tv" ? "tv" : "movie"), override.tmdbId);
+          hit = await fetchTmdbById(
+            override.tmdbType || (category === "tv" ? "tv" : "movie"),
+            override.tmdbId
+          );
         } else if (tmdbId) {
-          hit = await fetchTmdbById(category === "tv" ? "tv" : "movie", tmdbId);
+          const candidateTypes =
+            category === "animation"
+              ? ["movie", "tv"]
+              : [category === "tv" ? "tv" : "movie"];
+          const titleCandidates = [parsed.sc, parsed.tc].map(normalizeText).filter(Boolean);
+          for (const t of candidateTypes) {
+            const candidate = await fetchTmdbById(t, tmdbId);
+            if (candidate && hasTitleOverlap(candidate, titleCandidates)) {
+              hit = candidate;
+              break;
+            }
+          }
         }
 
         if (!hit) {
@@ -404,25 +643,38 @@ async function processCategory(category, missingReport) {
     }
   }
 
-  fs.writeFileSync(outPath, JSON.stringify(outData, null, 2), "utf8");
+  writeJsonAtomic(outPath, outData);
   console.log(`✅ 写入完成：${outPath}`);
 }
 
 async function main() {
-  const missingReport = [];
-  const targets = ONLY_CATEGORY ? [ONLY_CATEGORY] : CATEGORIES;
+  if (ONLY_CATEGORY && !CATEGORIES.includes(ONLY_CATEGORY)) {
+    throw new Error(`无效分类：${ONLY_CATEGORY}（可选：${CATEGORIES.join(", ")}）`);
+  }
 
+  const targets = ONLY_CATEGORY ? [ONLY_CATEGORY] : CATEGORIES;
+  const needsTmdb = targets.some((c) => ["movie", "tv", "animation"].includes(c));
+  if (needsTmdb) {
+    await verifyTmdbKey();
+  }
+
+  const missingReport = [];
   for (const cat of targets) {
-    if (!CATEGORIES.includes(cat)) continue;
     console.log(`▶ 开始处理分类：${cat}`);
     await processCategory(cat, missingReport);
   }
 
-  fs.writeFileSync("missing-report.txt", missingReport.join("\n"), "utf8");
-  console.log(`📝 缺失报告已保存（共 ${missingReport.length} 条）`);
+  const reportFile = ONLY_CATEGORY
+    ? `missing-report-${ONLY_CATEGORY}.txt`
+    : "missing-report.txt";
+  fs.writeFileSync(reportFile, missingReport.join("\n"), "utf8");
+  console.log(`📝 缺失报告已保存：${reportFile}（共 ${missingReport.length} 条）`);
+  if (rateLimitHits > 0) {
+    console.warn(`⚠️ 本次运行共触发限流 ${rateLimitHits} 次`);
+  }
 }
 
 main().catch((err) => {
-  console.error(err);
+  console.error(`❌ ${err?.message || err}`);
   process.exit(1);
 });
