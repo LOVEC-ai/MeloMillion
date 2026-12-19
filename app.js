@@ -1078,6 +1078,7 @@ function render(instant) {
 }
 
 let _drawWizRef = null;
+let showRailHint = null;
 function openWizard(battleMode = false) {
   stopAudio();
   const rail = $("sideRail"); if (rail) rail.hidden = true;
@@ -1201,6 +1202,7 @@ function openWizard(battleMode = false) {
       ov.classList.add("exiting");
       setTimeout(() => {
         const rail = $("sideRail"); if (rail) rail.hidden = false;
+        if (showRailHint) showRailHint(3500);
         ov.hidden = true;
         ov.classList.remove("exiting");
         $("stage").classList.remove("entering");
@@ -1422,22 +1424,64 @@ $("muteBtn").onclick = () => {
 };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 const sideRail = $("sideRail"), railToggle = $("railToggle");
+const sideRail = $("sideRail"), railToggle = $("railToggle");
 if (sideRail && railToggle) {
+  let railTimer = null;
+  const clearRailTimer = () => {
+    if (railTimer) {
+      clearTimeout(railTimer);
+      railTimer = null;
+    }
+  };
   const closeRail = () => {
+    clearRailTimer();
     sideRail.classList.remove("open");
+    railToggle.textContent = "›";
     railToggle.setAttribute("aria-expanded", "false");
   };
+  const openRail = (autoHideMs = 0) => {
+    clearRailTimer();
+    sideRail.classList.add("open");
+    railToggle.textContent = "‹";
+    railToggle.setAttribute("aria-expanded", "true");
+    if (autoHideMs > 0) {
+      railTimer = setTimeout(closeRail, autoHideMs);
+    }
+  };
+  showRailHint = (ms = 3500) => {
+    if (!sideRail.hidden) openRail(ms);
+  };
+
   railToggle.onclick = (e) => {
     e.stopPropagation();
-    const open = sideRail.classList.toggle("open");
-    railToggle.setAttribute("aria-expanded", open ? "true" : "false");
+    if (sideRail.classList.contains("open")) closeRail();
+    else openRail(0);
   };
+  sideRail.addEventListener("mouseenter", () => {
+    clearRailTimer();
+    railToggle.textContent = "‹";
+  });
+  sideRail.addEventListener("mouseleave", () => {
+    if (sideRail.classList.contains("open")) {
+      clearRailTimer();
+      railTimer = setTimeout(closeRail, 2000);
+    } else {
+      railToggle.textContent = "›";
+    }
+  });
+  sideRail.addEventListener("focusin", clearRailTimer);
   document.addEventListener("click", (e) => {
     if (sideRail.classList.contains("open") && !sideRail.contains(e.target)) closeRail();
   });
   ["rankBtn", "dmNavBtn"].forEach(id => {
     const el = $(id);
     if (el) el.addEventListener("click", closeRail);
+  });
+  ["langBtn", "muteBtn"].forEach(id => {
+    const el = $(id);
+    if (el) el.addEventListener("click", () => {
+      if (sideRail.classList.contains("open")) openRail(3000);
+    });
   });
 }
 
