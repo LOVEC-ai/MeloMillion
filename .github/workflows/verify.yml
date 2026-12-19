@@ -20,6 +20,7 @@ jobs:
 
       - name: Syntax check scripts
         run: |
+          node --check app.js
           for f in scripts/*.mjs; do
             echo "Checking $f"
             node --check "$f"
