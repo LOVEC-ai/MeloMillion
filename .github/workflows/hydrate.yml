@@ -2,39 +2,100 @@ name: Hydrate Media Data
 on:
   workflow_dispatch:
     inputs:
+      category:
+        description: "Only run one category (optional: movie, tv, animation, music)"
+        required: false
+        default: ""
       retry_missing:
-        description: "Re-fetch missing posters/covers/previews"
+        description: "Retry items with manual overrides even if cached"
         type: boolean
         default: true
-      category:
-        description: "Optional single category (movie/tv/animation/music, leave empty for all)"
-        type: string
-        default: ""
   schedule:
     - cron: '0 2 * * 0'
 
 permissions:
   contents: write
 
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
 jobs:
   hydrate:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-      - name: Install OpenCC
-        run: npm install --no-save opencc-js
-      - name: Run hydration script
+          node-version: 20
+
+      - name: Preflight check
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          RETRY_MISSING: ${{ inputs.retry_missing || 'false' }}
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
           ONLY_CATEGORY: ${{ inputs.category || '' }}
-        run: node scripts/hydrate.mjs
-      - name: Commit changes
         run: |
+          node --check scripts/hydrate.mjs
+          if [ "$ONLY_CATEGORY" != "music" ] && [ -z "$TMDB_API_KEY" ] && [ -z "$TMDB_KEY" ]; then
+            echo "::error::缺少 TMDB_API_KEY Secret，已中止运行。请前往 Settings → Secrets and variables → Actions 配置。"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm install opencc-js --no-save
+
+      - name: Run hydrator
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          ONLY_CATEGORY: ${{ inputs.category || '' }}
+          RETRY_MISSING: ${{ inputs.retry_missing == true && 'true' || 'false' }}
+        run: node scripts/hydrate.mjs
+
+      - name: Write missing report summary
+        env:
+          ONLY_CATEGORY: ${{ inputs.category || '' }}
+        run: |
+          REPORT="missing-report.txt"
+          if [ -n "$ONLY_CATEGORY" ]; then
+            REPORT="missing-report-${ONLY_CATEGORY}.txt"
+          fi
+          if [ -f "$REPORT" ]; then
+            COUNT=$(grep -c '.' "$REPORT" || true)
+            echo "### 缺失报告 (${REPORT}：${COUNT} 条)" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$COUNT" -gt 0 ]; then
+              echo '```text' >> "$GITHUB_STEP_SUMMARY"
+              head -n 200 "$REPORT" >> "$GITHUB_STEP_SUMMARY"
+              echo '```' >> "$GITHUB_STEP_SUMMARY"
+              if [ "$COUNT" -gt 200 ]; then
+                echo "_（仅展示前 200 条，完整列表见 ${REPORT}）_" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            else
+              echo "全部完整，无缺失。" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+
+      - name: Verify generated data
+        run: node scripts/verify.mjs
+
+      - name: Commit & push changes
+        env:
+          ONLY_CATEGORY: ${{ inputs.category || '' }}
+        run: |
+          if [ -n "$ONLY_CATEGORY" ] && [ -f "missing-report-${ONLY_CATEGORY}.txt" ]; then
+            rm -f "missing-report-${ONLY_CATEGORY}.txt"
+          fi
           git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/*.json missing-report.txt || true
-          git diff --staged --quiet || (git commit -m "chore: auto-hydrate posters and previews [skip ci]" && git push)
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/*.json
+          if [ -z "$ONLY_CATEGORY" ] && [ -f "missing-report.txt" ]; then
+            git add missing-report.txt
+          fi
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: auto-hydrate posters and previews [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          else
+            echo "No changes to commit."
+          fi
