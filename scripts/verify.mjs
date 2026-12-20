@@ -225,6 +225,55 @@ if (!fs.existsSync(hydrateYml)) {
   if (!yml.includes("verify.mjs")) warn(`${hydrateYml} 提交前未运行 verify.mjs`);
 }
 
+console.log("\n=== 5. Music previewUrl integrity & duplicate check ===");
+const musicPath = path.join("data", "music.json");
+if (fs.existsSync(musicPath)) {
+  try {
+    const musicData = JSON.parse(fs.readFileSync(musicPath, "utf8"));
+    const ALLOWED_AUDIO_HOST = /(^|\.)(apple\.com|mzstatic\.com|dzcdn\.net)$/i;
+    const previewMap = new Map();
+    const badAudioHosts = [];
+
+    for (const [year, list] of Object.entries(musicData)) {
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!item?.previewUrl) continue;
+        const urlStr = String(item.previewUrl).trim();
+        try {
+          const u = new URL(urlStr);
+          if (u.protocol !== "https:" || !ALLOWED_AUDIO_HOST.test(u.hostname)) {
+            badAudioHosts.push(`${item.id} (${year} ${item.sc || item.tc}): ${u.hostname}`);
+          }
+        } catch {
+          badAudioHosts.push(`${item.id} (${year} ${item.sc || item.tc}): invalid URL`);
+        }
+
+        const key = urlStr.split("?")[0];
+        if (!previewMap.has(key)) previewMap.set(key, []);
+        previewMap.get(key).push(`${item.id} (${year} ${item.sc || item.tc})`);
+      }
+    }
+
+    if (badAudioHosts.length > 0) {
+      fail(`Found ${badAudioHosts.length} unexpected previewUrl host(s):\n  - ${badAudioHosts.join("\n  - ")}`);
+    } else {
+      console.log("OK: All previewUrls use HTTPS on allowed Apple/Deezer hosts.");
+    }
+
+    const duplicates = [...previewMap.entries()].filter(([, items]) => items.length > 1);
+    if (duplicates.length > 0) {
+      warn(`Found ${duplicates.length} duplicate previewUrl group(s):`);
+      for (const [url, items] of duplicates) {
+        warn(`  Duplicate (${items.length}): ${items.join(" | ")} -> ${url.slice(0, 90)}`);
+      }
+    } else {
+      console.log("OK: No duplicate previewUrls found.");
+    }
+  } catch (err) {
+    fail(`Failed to scan music previewUrls: ${err.message}`);
+  }
+}
+
 if (hasError) {
   console.error("\n❌ 校验未通过，请先修复上述错误。");
   process.exit(1);
