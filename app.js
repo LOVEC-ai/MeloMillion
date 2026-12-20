@@ -276,7 +276,7 @@ async function ensureCatalogLoaded(cat) {
   if (CATALOG_PROMISES[cat]) return CATALOG_PROMISES[cat];
   CATALOG_PROMISES[cat] = (async () => {
     try {
-      const r = await fetch(`./data/${cat}.json?v=23`);
+      const r = await fetch(`./data/${cat}.json?v=24`);
       if (r.ok) {
         CATALOGS[cat] = await r.json();
         Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -1536,7 +1536,7 @@ document.addEventListener("keydown", e => {
 
   (async () => {
     try {
-      const tr = await fetch("./data/trivia.json?v=23");
+      const tr = await fetch("./data/trivia.json?v=24");
       if (tr.ok) TRIVIA = await tr.json();
     } catch {}
   })();
