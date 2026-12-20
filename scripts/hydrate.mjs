@@ -4,7 +4,6 @@ import OpenCC from "opencc-js";
 
 const rawToTc = OpenCC.Converter({ from: "cn", to: "tw" });
 
-// 修正 opencc-js (cn -> tw) 常见的演员姓氏/专名误转，避免影响如「瀋陽」等地名
 const TC_NAME_FIXES = [
   ["餘安安", "余安安"],
   ["餘文樂", "余文樂"],
@@ -50,7 +49,12 @@ const MANUAL_OVERRIDES = {
   "tv:1995:壹号皇庭IV": { altQuery: "壹號皇庭", altYear: 1992, tmdbType: "tv" },
   "tv:2024:庆余年第二季": { altQuery: "庆余年", altYear: 2019, tmdbType: "tv" },
   "animation:2019:重甲机神：神降临": { altQuery: "重甲機神：神降臨", altYear: 2019, tmdbType: "movie" },
-  "tv:1999:刑事侦缉档案IV": { tmdbId: 210560, tmdbType: "tv", useBackdrop: true },
+  "tv:1999:刑事侦缉档案IV": {
+    tmdbId: 210560,
+    tmdbType: "tv",
+    useBackdrop: true,
+    fallbackPoster: "https://image.tmdb.org/t/p/w500/5kqr3YsvW7brWtkj29BtMbPXzNs.jpg"
+  },
   "tv:1981:长白山上": { altQuery: "長白山上", altYear: 1970, tmdbType: "tv" },
   "animation:1980:好小子-红叶少棒": { altQuery: "紅葉少棒", altYear: 1980, tmdbType: "movie" },
   "animation:1983:乌龙院": { altQuery: "烏龍院", altYear: 1984, tmdbType: "movie" },
@@ -74,6 +78,10 @@ function normalizeText(str = "") {
     .toLowerCase()
     .replace(/[\s\u3000·•:：\-—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
     .trim();
+}
+
+function previewKey(url = "") {
+  return String(url || "").trim().split("?")[0];
 }
 
 function isChineseOrigin(item) {
@@ -106,39 +114,39 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Hydrator/2.1" }
+        headers: { "User-Agent": "MeloMillion-Hydrator/2.2" }
       });
 
       if (res.status === 401) {
-        throw new Error(`鉴权失败 (401)：${maskSecret(url)}`);
+        throw new Error(`Authentication failed (401): ${maskSecret(url)}`);
       }
 
       if (res.status === 429 || res.status === 403) {
         rateLimitHits++;
         if (attempt < retries) {
           const waitMs = baseDelay * Math.pow(2, attempt);
-          console.warn(`⚠️ 限流 (${res.status})，等待 ${waitMs / 1000}s 后重试...`);
+          console.warn(`Rate limited (${res.status}), waiting ${waitMs / 1000}s...`);
           await sleep(waitMs);
           continue;
         }
-        console.warn(`⚠️ 连续限流放弃 (${res.status})：${maskSecret(url)}`);
+        console.warn(`Rate limit exhausted (${res.status}): ${maskSecret(url)}`);
         return { rateLimited: true, data: null };
       }
 
       if (!res.ok) {
         if (res.status !== 404) {
-          console.warn(`⚠️ 请求失败 (${res.status})：${maskSecret(url)}`);
+          console.warn(`Request failed (${res.status}): ${maskSecret(url)}`);
         }
         return { rateLimited: false, data: null };
       }
 
       return { rateLimited: false, data: await res.json() };
     } catch (err) {
-      if (String(err?.message || "").includes("鉴权失败 (401)")) throw err;
+      if (String(err?.message || "").includes("Authentication failed (401)")) throw err;
       if (attempt < retries) {
         await sleep(1500);
       } else {
-        console.warn(`⚠️ 网络错误：${maskSecret(url)} (${err?.message || err})`);
+        console.warn(`Network error: ${maskSecret(url)} (${err?.message || err})`);
       }
     }
   }
@@ -147,19 +155,19 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
 
 async function verifyTmdbKey() {
   if (!TMDB_KEY) {
-    throw new Error("缺少 TMDB_API_KEY（或 TMDB_KEY），已中止运行以防覆写现有数据。");
+    throw new Error("Missing TMDB_API_KEY (or TMDB_KEY). Aborting to protect existing data.");
   }
   const { data, rateLimited } = await fetchJsonWithRetry(
     `${TMDB_BASE}/configuration?api_key=${TMDB_KEY}`,
     { retries: 2, baseDelay: 2000 }
   );
   if (rateLimited) {
-    throw new Error("TMDB /configuration 预检被限流，已中止运行。");
+    throw new Error("TMDB /configuration preflight rate limited. Aborting.");
   }
   if (!data?.images) {
-    throw new Error("TMDB API 预检失败（未返回有效配置），请检查密钥与网络。");
+    throw new Error("TMDB API preflight failed. Please check the API key and network.");
   }
-  console.log("✅ TMDB API 密钥预检通过");
+  console.log("TMDB API key preflight passed.");
 }
 
 async function fetchTmdbById(type, id) {
@@ -226,7 +234,6 @@ async function searchTmdbEndpoint(type, query, year, strictYear = true, targetTi
     }
   }
 
-  // 兜底：部分合拍/多语片在 TMDB 上未标中文或港台地区，仅在标题精确命中且年份差 <= 1 且有海报时放行
   if (year) {
     const exactFallback = scoreCandidates(data.results).find(
       (x) => x.exactHit && x.yearDiff <= 1 && x.r.poster_path
@@ -341,19 +348,39 @@ async function fetchTmdbTrailer(type, id) {
   return yt ? yt.key : null;
 }
 
-function scoreItunesTrack(result, normTitles, normArtists, year) {
+function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPreviewUrls) {
   const tName = normalizeText(result.trackName || "");
   const aName = normalizeText(result.artistName || "");
   if (!tName) return -1;
 
-  let score = 0;
-  if (normTitles.some((c) => tName === c)) score += 100;
-  else if (normTitles.some((c) => c.length >= 2 && (tName.includes(c) || c.includes(tName)))) score += 45;
-  else return -1; // 必须歌名命中，杜绝只按歌手误抓其他歌曲
-
-  if (normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)))) {
-    score += 60;
+  // Never reuse a previewUrl already assigned to another song
+  if (result.previewUrl && usedPreviewUrls.has(previewKey(result.previewUrl))) {
+    return -1;
   }
+
+  let score = 0;
+  const exactTitle = normTitles.some((c) => tName === c);
+  const partialTitle = normTitles.some(
+    (c) => c.length >= 2 && (tName.includes(c) || c.includes(tName))
+  );
+
+  if (exactTitle) score += 100;
+  else if (partialTitle) score += 45;
+  else return -1;
+
+  const hasArtistList = normArtists.length > 0 && !normArtists.includes("群星");
+  const artistMatch =
+    hasArtistList &&
+    normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)));
+
+  if (artistMatch) score += 60;
+  else if (hasArtistList) score -= 30;
+
+  // Require artist match on the US store to avoid unrelated English tracks
+  if (country === "US" && hasArtistList && !artistMatch) {
+    return -1;
+  }
+
   if (result.previewUrl) score += 20;
 
   const relYear = result.releaseDate ? Number(String(result.releaseDate).slice(0, 4)) : 0;
@@ -362,42 +389,65 @@ function scoreItunesTrack(result, normTitles, normArtists, year) {
     if (diff === 0) score += 30;
     else if (diff === 1) score += 20;
     else if (diff === 2) score += 10;
-    else if (diff > 5) score -= 10;
+    else if (diff > 5) score -= 15;
   }
 
   return score;
 }
 
-async function fetchItunesFast(sc, tc, creator, year) {
-  const artistParts = (creator || "")
-    .split(/[/|、&]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+async function fetchItunesFast(sc, tc, creator, creatorTc, year, usedPreviewUrls = new Set()) {
+  const splitArtists = (s) =>
+    (s || "")
+      .split(/[/|、&]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+  const artistParts = splitArtists(creator);
+  const artistTcParts = splitArtists(creatorTc);
   const primaryArtist = artistParts[0] || "";
+  const primaryArtistTc = artistTcParts[0] || toTc(primaryArtist);
 
   const searchTerms = [
     `${sc} ${primaryArtist}`.trim(),
-    tc && tc !== sc ? `${tc} ${primaryArtist}`.trim() : "",
+    tc && tc !== sc ? `${tc} ${primaryArtistTc}`.trim() : "",
+    `${sc} ${primaryArtistTc}`.trim(),
     sc,
     tc && tc !== sc ? tc : ""
   ].filter(Boolean);
 
-  const normTitles = [...new Set([sc, tc].filter(Boolean).map(normalizeText).filter(Boolean))];
-  const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
+  const normTitles = [
+    ...new Set([sc, tc, toTc(sc)].filter(Boolean).map(normalizeText).filter(Boolean))
+  ];
+  const normArtists = [
+    ...new Set(
+      [...artistParts, ...artistTcParts, ...artistParts.map(toTc)]
+        .map(normalizeText)
+        .filter(Boolean)
+    )
+  ];
 
   for (const country of ["TW", "HK", "US"]) {
-    for (const term of [...new Set(searchTerms)]) {
+    // Only search TW/HK with bare title; require artist in query on US store
+    const countryTerms =
+      country === "US"
+        ? searchTerms.filter((t) => t !== sc && t !== tc)
+        : searchTerms;
+
+    for (const term of [...new Set(countryTerms)]) {
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=15&country=${country}`;
       const { data, rateLimited } = await fetchJsonWithRetry(url, {
         retries: 3,
         baseDelay: 4000
       });
-      if (rateLimited) await sleep(2000);
+      if (rateLimited) await sleep(4000);
       if (!data?.results?.length) continue;
 
       const ranked = data.results
-        .map((r) => ({ r, score: scoreItunesTrack(r, normTitles, normArtists, year) }))
-        .filter((x) => x.score >= 45)
+        .map((r) => ({
+          r,
+          score: scoreItunesTrack(r, normTitles, normArtists, year, country, usedPreviewUrls)
+        }))
+        .filter((x) => x.score >= 95)
         .sort((a, b) => b.score - a.score);
 
       const best = ranked[0]?.r;
@@ -412,20 +462,32 @@ async function fetchItunesFast(sc, tc, creator, year) {
   return null;
 }
 
-async function fetchDeezerCover(sc, tc, creator) {
-  const artistParts = (creator || "")
-    .split(/[/|、&]/)
-    .map((s) => s.trim())
-    .filter(Boolean);
+async function fetchDeezerCover(sc, tc, creator, creatorTc) {
+  const splitArtists = (s) =>
+    (s || "")
+      .split(/[/|、&]/)
+      .map((x) => x.trim())
+      .filter(Boolean);
+
+  const artistParts = splitArtists(creator);
+  const artistTcParts = splitArtists(creatorTc);
   const primaryArtist = artistParts[0] || "";
   const queries = [
     `${sc} ${primaryArtist}`.trim(),
-    tc && tc !== sc ? `${tc} ${primaryArtist}`.trim() : "",
+    tc && tc !== sc ? `${tc} ${artistTcParts[0] || primaryArtist}`.trim() : "",
     sc
   ].filter(Boolean);
 
-  const normTitles = [...new Set([sc, tc].filter(Boolean).map(normalizeText).filter(Boolean))];
-  const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
+  const normTitles = [
+    ...new Set([sc, tc, toTc(sc)].filter(Boolean).map(normalizeText).filter(Boolean))
+  ];
+  const normArtists = [
+    ...new Set(
+      [...artistParts, ...artistTcParts, ...artistParts.map(toTc)]
+        .map(normalizeText)
+        .filter(Boolean)
+    )
+  ];
 
   for (const q of [...new Set(queries)]) {
     const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=5`;
@@ -487,7 +549,7 @@ async function processCategory(category, missingReport) {
   const rawPath = path.join("data", "raw", `${category}.json`);
   const outPath = path.join("data", `${category}.json`);
   if (!fs.existsSync(rawPath)) {
-    console.warn(`⚠️ 找不到原始文件：${rawPath}`);
+    console.warn(`Raw file not found: ${rawPath}`);
     return;
   }
 
@@ -497,7 +559,29 @@ async function processCategory(category, missingReport) {
     try {
       existingData = JSON.parse(fs.readFileSync(outPath, "utf8"));
     } catch {
-      console.warn(`⚠️ 现有文件解析失败，将重建：${outPath}`);
+      console.warn(`Failed to parse existing file, rebuilding: ${outPath}`);
+    }
+  }
+
+  // Detect duplicate previewUrls in existing music cache and reserve healthy ones
+  const duplicatePreviewKeys = new Set();
+  const usedPreviewUrls = new Set();
+  if (category === "music") {
+    const counts = new Map();
+    for (const list of Object.values(existingData)) {
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!item?.previewUrl) continue;
+        const k = previewKey(item.previewUrl);
+        if (k) counts.set(k, (counts.get(k) || 0) + 1);
+      }
+    }
+    for (const [k, c] of counts.entries()) {
+      if (c > 1) duplicatePreviewKeys.add(k);
+      else usedPreviewUrls.add(k);
+    }
+    if (duplicatePreviewKeys.size > 0) {
+      console.log(`Detected ${duplicatePreviewKeys.size} duplicate previewUrl group(s); affected songs will be re-fetched.`);
     }
   }
 
@@ -514,7 +598,6 @@ async function processCategory(category, missingReport) {
       const id = `${ID_PREFIX[category]}${year}_${i + 1}`;
       const legacyId = `${category[0]}${year}_${i + 1}`;
 
-      // 优先按正确前缀匹配；若电影正从 m* 迁回 f*，按旧 ID + 同名兜底保留缓存
       const existing =
         existingList.find((x) => x.id === id) ||
         (legacyId !== id
@@ -526,7 +609,7 @@ async function processCategory(category, missingReport) {
         {};
 
       if (!parsed.sc) {
-        missingReport.push(`[${category} ${year} #${i + 1}] 缺少标题 (已跳过)`);
+        missingReport.push(`[${category} ${year} #${i + 1}] Missing title (skipped)`);
         if (Object.keys(existing).length > 0) outData[year].push({ ...existing, id });
         continue;
       }
@@ -536,10 +619,16 @@ async function processCategory(category, missingReport) {
         existingTitle && (existingTitle === parsed.sc || existingTitle === parsed.tc)
       );
 
+      const isDuplicatePreview =
+        category === "music" &&
+        existing.previewUrl &&
+        duplicatePreviewKeys.has(previewKey(existing.previewUrl));
+
       const override = MANUAL_OVERRIDES[`${category}:${year}:${parsed.sc}`];
 
       const cacheComplete =
         sameItemAsCache &&
+        !isDuplicatePreview &&
         existing.poster &&
         (category === "music"
           ? Boolean(existing.previewUrl)
@@ -560,25 +649,38 @@ async function processCategory(category, missingReport) {
         continue;
       }
 
-      let poster = sameItemAsCache ? existing.poster || null : null;
+      let poster = sameItemAsCache && !isDuplicatePreview ? existing.poster || null : null;
       let overview = sameItemAsCache ? existing.overview || "" : "";
-      let previewUrl = sameItemAsCache ? existing.previewUrl || null : null;
+      let previewUrl = sameItemAsCache && !isDuplicatePreview ? existing.previewUrl || null : null;
       let trailerKey = sameItemAsCache ? existing.trailerKey || "" : "";
       let tmdbId = sameItemAsCache ? existing.tmdbId || null : null;
 
       if (category === "music") {
         if (!poster || !previewUrl) {
-          const hit = await fetchItunesFast(parsed.sc, parsed.tc, parsed.creator, year);
+          const hit = await fetchItunesFast(
+            parsed.sc,
+            parsed.tc,
+            parsed.creator,
+            parsed.creatorTc,
+            year,
+            usedPreviewUrls
+          );
           if (hit) {
             if (!poster && hit.poster) poster = hit.poster;
-            if (!previewUrl && hit.previewUrl) previewUrl = hit.previewUrl;
+            if (!previewUrl && hit.previewUrl) {
+              previewUrl = hit.previewUrl;
+              usedPreviewUrls.add(previewKey(previewUrl));
+            }
           }
           if (!poster) {
-            poster = await fetchDeezerCover(parsed.sc, parsed.tc, parsed.creator);
+            poster = await fetchDeezerCover(parsed.sc, parsed.tc, parsed.creator, parsed.creatorTc);
           }
         }
         if (!poster) {
-          missingReport.push(`[${category} ${year}] ${parsed.sc} (缺封面)`);
+          missingReport.push(`[${category} ${year}] ${parsed.sc} (missing cover)`);
+        }
+        if (!previewUrl) {
+          missingReport.push(`[${category} ${year}] ${parsed.sc} (missing preview)`);
         }
       } else {
         let hit = null;
@@ -611,6 +713,8 @@ async function processCategory(category, missingReport) {
           const mediaType = hit.mediaType || (category === "tv" ? "tv" : "movie");
           if (hit.poster_path) {
             poster = `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
+          } else if (override?.fallbackPoster) {
+            poster = override.fallbackPoster;
           } else if (override?.useBackdrop && hit.backdrop_path) {
             poster = `https://image.tmdb.org/t/p/w500${hit.backdrop_path}`;
           }
@@ -626,7 +730,7 @@ async function processCategory(category, missingReport) {
         }
 
         if (!poster) {
-          missingReport.push(`[${category} ${year}] ${parsed.sc} (缺海报)`);
+          missingReport.push(`[${category} ${year}] ${parsed.sc} (missing poster)`);
         }
       }
 
@@ -648,17 +752,17 @@ async function processCategory(category, missingReport) {
       if (parsed.genre) nextItem.genre = parsed.genre;
 
       outData[year].push(nextItem);
-      await sleep(category === "music" ? 180 : 120);
+      await sleep(category === "music" ? 900 : 120);
     }
   }
 
   writeJsonAtomic(outPath, outData);
-  console.log(`✅ 写入完成：${outPath}`);
+  console.log(`Saved: ${outPath}`);
 }
 
 async function main() {
   if (ONLY_CATEGORY && !CATEGORIES.includes(ONLY_CATEGORY)) {
-    throw new Error(`无效分类：${ONLY_CATEGORY}（可选：${CATEGORIES.join(", ")}）`);
+    throw new Error(`Invalid category: ${ONLY_CATEGORY} (allowed: ${CATEGORIES.join(", ")})`);
   }
 
   const targets = ONLY_CATEGORY ? [ONLY_CATEGORY] : CATEGORIES;
@@ -669,7 +773,7 @@ async function main() {
 
   const missingReport = [];
   for (const cat of targets) {
-    console.log(`▶ 开始处理分类：${cat}`);
+    console.log(`Processing category: ${cat}`);
     await processCategory(cat, missingReport);
   }
 
@@ -677,13 +781,13 @@ async function main() {
     ? `missing-report-${ONLY_CATEGORY}.txt`
     : "missing-report.txt";
   fs.writeFileSync(reportFile, missingReport.join("\n"), "utf8");
-  console.log(`📝 缺失报告已保存：${reportFile}（共 ${missingReport.length} 条）`);
+  console.log(`Saved report: ${reportFile} (${missingReport.length} entries)`);
   if (rateLimitHits > 0) {
-    console.warn(`⚠️ 本次运行共触发限流 ${rateLimitHits} 次`);
+    console.warn(`Rate limit hits during run: ${rateLimitHits}`);
   }
 }
 
 main().catch((err) => {
-  console.error(`❌ ${err?.message || err}`);
+  console.error(`Error: ${err?.message || err}`);
   process.exit(1);
 });
