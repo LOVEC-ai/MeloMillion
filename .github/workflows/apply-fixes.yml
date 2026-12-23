@@ -1,0 +1,95 @@
+name: Apply fixes
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: python
+        run: |
+          import re
+          def rep(f,a,b,n=1):
+              s=open(f).read(); assert s.count(a)==n,(f,a,s.count(a)); open(f,'w').write(s.replace(a,b))
+          def sub(f,a,b):
+              s,n=re.subn(a,lambda m:b,open(f).read(),flags=re.S); assert n==1,(f,a,n); open(f,'w').write(s)
+          A='app.js'
+          rep(A,'["MO","澳门"]];','["MO","澳门"],["SG","新加坡"],["MY","马来西亚"]];')
+          rep(A,'lockedId = null) {','locked = []) {')
+          sub(A,r'  let picked;.*?(?=  yearRandomCache\.set)','''  const keep = items.filter(it => locked.includes(it.id));
+            const rest = shuffleArray(items.filter(it => !locked.includes(it.id))).slice(0, 10 - keep.length);
+            const picked = shuffleArray([...keep, ...rest]);
+          ''')
+          rep(A,'const lockedId = S?.picks?.[y] || null;','const locked = [S?.picks?.[y], FRIEND_BATTLE?.cat === curCat ? FRIEND_BATTLE.picks[y] : null];')
+          rep(A,'cacheKey, lockedId)','cacheKey, locked)')
+          rep(A,'${fEra}`; }','${fEra}` + (FRIEND_BATTLE ? `_b${hash(location.search)}` : ""); }')
+          sub(A,r'      if \(battleMode && FRIEND_BATTLE\) \{\n        pausedAfterVote.*?S = loadState\(\);\n      \}','      S = loadState();')
+          rep(A,'await ensureCatalogLoaded(tmpCat);','''await ensureCatalogLoaded(tmpCat);
+                if (!CATALOGS[tmpCat]) { toast(L("数据加载失败，请重试")); $("wizGoBtn").disabled = false; return; }''')
+          rep(A,'seqSkipTimer = null;\n','seqSkipTimer = null, playToken = 0, dmVoted = null;\n')
+          rep(A,'function stopAudio(keepSeq = false) {\n','function stopAudio(keepSeq = false) {\n  playToken++;\n')
+          rep(A,'stopAudio(fromSeq);\n','stopAudio(fromSeq);\n  const token = playToken;\n')
+          stale='if (token !== playToken) { if (btn) btn.textContent = "▶"; return false; }'
+          rep(A,'let url = await resolveAudioUrl(el, it, false);\n',f'let url = await resolveAudioUrl(el, it, false);\n  {stale}\n')
+          rep(A,'  } catch (err) {\n    if (hadCachedUrl',f'  }} catch (err) {{\n    {stale}\n    if (hadCachedUrl')
+          rep(A,'url = await resolveAudioUrl(el, it, true);\n','url = await resolveAudioUrl(el, it, true);\n      if (token !== playToken) return false;\n')
+          rep(A,'if (!seqActive) return;\n\n  if (!ok','if (!seqActive || seqIdx !== idx) return;\n\n  if (!ok')
+          rep(A,'stopAudio(true);\n    runMusicSequenceStep(nextIdx);','seqActive = true;\n    stopAudio(true);\n    runMusicSequenceStep(nextIdx);')
+          sub(A,r'      stopAudio\(\);\n      setTimeout\(\(\) => openHalftimeModal\(dStart, finishedYear, decadePicks\), 220\);','      openHalftimeModal(dStart, finishedYear, decadePicks);')
+          rep(A,'!instant && !wizardOpen;','!instant && !wizardOpen && $("modal").hidden;')
+          rep(A,'function closeModal() { ','function closeModal() { if (playingEl && $("mbody").contains(playingEl)) stopAudio(); ')
+          s=open(A).read(); i=s.index('async function renderChamp'); j=s.index('function render(instant)'); old=s[i:j]
+          new=old.replace('''    playSfx("win");
+              await sendVote(curCat, p.y, p.s, true);
+          ''','').replace('    if (design === "b") burst(innerWidth / 2, innerHeight / 2);\n','''    if (p !== dmVoted) {
+                dmVoted = p; playSfx("win");
+                if (design === "b") burst(innerWidth / 2, innerHeight / 2);
+                sendVote(curCat, p.y, p.s, true);
+              }
+          ''')
+          open(A,'w').write(s[:i]+new+s[j:])
+          sub(A,r'  const step = Math\.max.*?slice\(0, 16\);','  const picksShow = list.length <= 16 ? list : Array.from({ length: 16 }, (_, i) => list[Math.round(i * (list.length - 1) / 15)]);')
+          rep(A,'?v=24','?v=25',2)
+          rep('index.html','app.js?v=27','app.js?v=28')
+          B='scripts/build-trivia.mjs'
+          rep(B,'const artistParts = (item.creator || "")','const artistParts = `${item.creator || ""}/${item.creatorTc || ""}`')
+          rep(B,'else if (normArtists.length > 0) score -= 30;','else if (normArtists.length > 0) return { x, score: -1, diff: 9999 };')
+          H='scripts/hydrate.mjs'
+          rep(H,'else if (hasArtistList) score -= 30;','else if (hasArtistList) return -1;')
+          rep(H,'let rateLimitHits = 0;','''let rateLimitHits = 0;
+          let animationOnly = false;
+          // TMDB ids confirmed as wrong matches
+          const BLOCKED = new Set([9335, 1463230, 253248, 53006, 108454, 949998, 1072975, 196557, 505778, 1599189, 153825]);''')
+          rep(H,'if (!data?.results?.length) return null;\n\n  const normQuery','''if (!data?.results?.length) return null;
+            data.results = data.results.filter((r) => !BLOCKED.has(r.id) && (!animationOnly || r.genre_ids?.includes(16)));
+
+            const normQuery''')
+          rep(H,'async function searchTmdbMedia(category, sc, year, tc) {\n','async function searchTmdbMedia(category, sc, year, tc) {\n  animationOnly = category === "animation";\n')
+          rep(H,'if (hit?.id) {\n          tmdbId = hit.id;','if (hit?.id) {\n          if (tmdbId !== hit.id) { poster = null; overview = ""; trailerKey = ""; }\n          tmdbId = hit.id;')
+
+          import json
+          def rd(f): return json.load(open(f))
+          def wr(f,d): open(f,'w').write(json.dumps(d,ensure_ascii=False,indent=2))
+          T=rd('data/trivia.json'); items={}
+          wrong="t1998_9 a1982_5 a1983_10 a1992_1 a2003_2 a2022_10 a2010_2 a2015_8 a2019_4 a2026_6 a1993_1".split()
+          for c in ['movie','tv','animation','music']:
+              f=f'data/{c}.json'; d=rd(f); hit=False
+              for it in [x for l in d.values() for x in l]:
+                  items[it['id']]=it
+                  if it['id'] in wrong: it.update(poster=None,overview="",tmdbId=None,trailerKey=""); hit=True
+              if hit: wr(f,d)
+          bad=("m2016_4 m2016_10 m2017_10 m2019_5 m2025_2 m2026_9 m1983_1 m1991_1 m1994_7 m1998_1 m2001_1 m2005_7 m2007_7 m2008_1 m2011_1 m2021_1 "
+           "f1993_2 f1999_3 f2002_1 f2007_6 f2010_7 f2013_10 f2014_2 f2016_10 t1986_9 t1992_1 t2001_1 t2005_1 a1993_1 a2006_6 t1998_9 a1982_5 a1983_10 a1992_1 a2003_2 a2026_6").split()
+          bad+=[k for k,v in T.items() if v.startswith('收录于 Jeremy Passion ')]
+          for i in dict.fromkeys(bad):
+              o=i[0]!='m' and items[i]['overview']
+              if o: T[i]=re.sub('。{2,}','。',o.replace('\r','')).strip()
+              else: T.pop(i,None)
+          wr('data/trivia.json',T)
+      - run: |
+          node scripts/verify.mjs
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git commit -am "Apply audit fixes"
+          git push
