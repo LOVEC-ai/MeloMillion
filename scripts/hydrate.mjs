@@ -3,6 +3,7 @@ import path from "path";
 import OpenCC from "opencc-js";
 
 const rawToTc = OpenCC.Converter({ from: "cn", to: "tw" });
+const rawToSc = OpenCC.Converter({ from: "t", to: "cn" });
 
 const TC_NAME_FIXES = [
   ["餘安安", "余安安"],
@@ -16,6 +17,23 @@ const TC_NAME_FIXES = [
   ["瀋殿霞", "沈殿霞"],
   ["瀋傲君", "沈傲君"]
 ];
+
+const CHAR_EQUIV = {
+  "妳": "你",
+  "姊": "姐",
+  "孃": "娘",
+  "淒": "凄",
+  "訣": "决",
+  "诀": "决",
+  "著": "着",
+  "峯": "峰",
+  "臺": "台",
+  "裏": "里",
+  "羣": "群",
+  "祕": "秘",
+  "鬆": "松",
+  "捨": "舍"
+};
 
 function toTc(str = "") {
   let out = rawToTc(String(str));
@@ -36,10 +54,10 @@ const ID_PREFIX = {
 };
 
 const BAD_VERSION_RE =
-  /\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one)\b|演唱[會会]|現場|现场|巡演|巡迴|巡回|音乐节|音樂節|跨年|春晚|我是歌手|歌手·|歌手\s*\d|歌手当打|歌手當打|聲生不息|声生不息|蒙面唱將|蒙面唱将|蒙面歌王|中國好聲音|中国好声音|伴奏|純音樂|纯音乐|卡拉ok|翻唱|重唱|改編|改编|串烧|串燒|组曲|組曲|致敬|音樂會|音乐会/i;
+  /\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one|tre lune mmxix)\b|演唱[會会]|現場|现场|巡演|巡迴|巡回|音乐节|音樂節|跨年|春晚|我是歌手|歌手·|歌手\s*\d|歌手当打|歌手當打|聲生不息|声生不息|蒙面唱將|蒙面唱将|蒙面歌王|中國好聲音|中国好声音|時光音樂會|时光音乐会|天賜的聲音|天赐的声音|嗨[,，、\s]*唱[起起來来]|鮮聽版|鲜听版|混音|深情搖滾版|深情摇滚版|重燃愛戀|重燃爱恋|電影版|电影版|伴奏|純音樂|纯音乐|卡拉ok|翻唱|重唱|改編|改编|串烧|串燒|组曲|組曲|致敬|音樂會|音乐会/i;
 
 const COMPILATION_RE =
-  /精選|精选|greatest hits|best of|essential|collection|anthology|compilation|discography|全集|珍藏|真經典|真经典|極品音色|极品音色|金曲|老歌|回憶|回忆|寶麗金.*系列|宝丽金.*系列|復黑王|复黑王|101|合輯|合辑|群星|various artists|紀念[輯集]?|纪念[辑集]?|典藏|世紀|世纪|經典|经典|super hits|gold|ultimate|renext/i;
+  /精選|精选|greatest hits|best of|essential|collection|anthology|compilation|discography|全集|珍藏|真經典|真经典|極品音色|极品音色|金曲|老歌|回憶|回忆|寶麗金.*系列|宝丽金.*系列|復黑王|复黑王|101|合輯|合辑|群星|various artists|紀念[輯集]?|纪念[辑集]?|典藏|世紀|世纪|經典|经典|super hits|gold|ultimate|renext|妹力四射/i;
 
 const args = process.argv.slice(2);
 const RETRY_MISSING =
@@ -80,9 +98,12 @@ function maskSecret(url = "") {
 }
 
 function normalizeText(str = "") {
-  return String(str)
-    .toLowerCase()
-    .replace(/[\s\u3000·•:：\-—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
+  let s = rawToSc(String(str)).toLowerCase();
+  for (const [a, b] of Object.entries(CHAR_EQUIV)) {
+    if (s.includes(a)) s = s.replaceAll(a, b);
+  }
+  return s
+    .replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
     .trim();
 }
 
@@ -124,7 +145,7 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Hydrator/2.3" }
+        headers: { "User-Agent": "MeloMillion-Hydrator/2.4" }
       });
 
       if (res.status === 401) {
@@ -361,16 +382,19 @@ async function fetchTmdbTrailer(type, id) {
 function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPreviewUrls) {
   const rawTrack = result.trackName || "";
   const rawAlbum = result.collectionName || "";
+  const rawArtist = result.artistName || "";
   const tName = normalizeText(rawTrack);
-  const aName = normalizeText(result.artistName || "");
+  const aName = normalizeText(rawArtist);
   if (!tName) return -1;
 
-  // Hard reject live, concert, tour, remix, karaoke, instrumental, and cover versions
-  if (isBadVersion(rawTrack, rawAlbum)) {
+  if (isBadVersion(rawTrack, rawAlbum)) return -1;
+
+  // Reject year-tagged remake singles like "2019" when catalog year is much older
+  const yearTag = /(19\d{2}|20\d{2})/.exec(rawTrack)?.[1];
+  if (yearTag && year && Math.abs(Number(yearTag) - Number(year)) >= 5) {
     return -1;
   }
 
-  // Never reuse a previewUrl already assigned to another song
   if (result.previewUrl && usedPreviewUrls.has(previewKey(result.previewUrl))) {
     return -1;
   }
@@ -390,8 +414,14 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
     hasArtistList &&
     normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)));
 
+  // Reject wrong CJK cover singers cleanly
+  const returnedHasCjk = /[\u4e00-\u9fff]/.test(rawArtist);
+  if (hasArtistList && !artistMatch && returnedHasCjk) {
+    return -1;
+  }
+
   if (artistMatch) score += 60;
-  else if (hasArtistList) score -= 30;
+  else if (hasArtistList) score -= 25;
 
   if (country === "US" && hasArtistList && !artistMatch) {
     return -1;
@@ -408,7 +438,6 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
     else if (diff > 5) score -= 20;
   }
 
-  // Softly penalize compilations/reissues so original studio albums always win
   if (COMPILATION_RE.test(rawAlbum)) {
     score -= 40;
   }
@@ -416,7 +445,7 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
   return score;
 }
 
-async function fetchItunesFast(sc, tc, creator, creatorTc, year, usedPreviewUrls = new Set()) {
+async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPreviewUrls = new Set()) {
   const splitArtists = (s) =>
     (s || "")
       .split(/[/|、&]/)
@@ -447,7 +476,9 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, usedPreviewUrls
     )
   ];
 
-  for (const country of ["TW", "HK", "US"]) {
+  const countries = region === "HK" ? ["HK", "TW", "US"] : ["TW", "HK", "US"];
+
+  for (const country of countries) {
     const countryTerms =
       country === "US"
         ? searchTerms.filter((t) => t !== sc && t !== tc)
@@ -482,7 +513,7 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, usedPreviewUrls
   return null;
 }
 
-async function fetchDeezerCover(sc, tc, creator, creatorTc) {
+async function fetchDeezerTrack(sc, tc, creator, creatorTc, usedPreviewUrls = new Set()) {
   const splitArtists = (s) =>
     (s || "")
       .split(/[/|、&]/)
@@ -517,6 +548,7 @@ async function fetchDeezerCover(sc, tc, creator, creatorTc) {
 
     const candidates = list.filter((item) => {
       if (isBadVersion(item.title || "", item.album?.title || "")) return false;
+      if (item.preview && usedPreviewUrls.has(previewKey(item.preview))) return false;
       const tName = normalizeText(item.title || item.title_short || "");
       const aName = normalizeText(item.artist?.name || "");
       const titleOk = normTitles.some(
@@ -532,8 +564,13 @@ async function fetchDeezerCover(sc, tc, creator, creatorTc) {
       candidates.find((c) => !COMPILATION_RE.test(c.album?.title || "")) ||
       candidates[0];
 
-    if (hit?.album) {
-      return hit.album.cover_xl || hit.album.cover_big || hit.album.cover_medium || null;
+    if (hit) {
+      return {
+        poster: hit.album
+          ? hit.album.cover_xl || hit.album.cover_big || hit.album.cover_medium || null
+          : null,
+        previewUrl: hit.preview || null
+      };
     }
   }
   return null;
@@ -604,7 +641,6 @@ async function processCategory(category, missingReport) {
       if (c > 1) duplicatePreviewKeys.add(k);
     }
 
-    // Reserve previewUrls only for healthy slots whose title still matches rawData
     for (const [year, list] of Object.entries(rawData)) {
       const existingList = existingData[year] || [];
       for (let i = 0; i < (list || []).length; i++) {
@@ -703,6 +739,7 @@ async function processCategory(category, missingReport) {
             parsed.creator,
             parsed.creatorTc,
             year,
+            parsed.region,
             usedPreviewUrls
           );
           if (hit) {
@@ -712,8 +749,21 @@ async function processCategory(category, missingReport) {
               usedPreviewUrls.add(previewKey(previewUrl));
             }
           }
-          if (!poster) {
-            poster = await fetchDeezerCover(parsed.sc, parsed.tc, parsed.creator, parsed.creatorTc);
+          if (!poster || !previewUrl) {
+            const dz = await fetchDeezerTrack(
+              parsed.sc,
+              parsed.tc,
+              parsed.creator,
+              parsed.creatorTc,
+              usedPreviewUrls
+            );
+            if (dz) {
+              if (!poster && dz.poster) poster = dz.poster;
+              if (!previewUrl && dz.previewUrl) {
+                previewUrl = dz.previewUrl;
+                usedPreviewUrls.add(previewKey(previewUrl));
+              }
+            }
           }
         }
         if (!poster) {
