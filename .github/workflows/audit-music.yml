@@ -1,0 +1,63 @@
+name: Audit Music Audio
+on:
+  workflow_dispatch:
+    inputs:
+      reset_bad:
+        description: "Reset poster & previewUrl for Live/Bad/Mismatched songs so Hydrate can re-fetch originals"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-pipeline
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Syntax check
+        run: node --check scripts/audit-music.mjs
+
+      - name: Install dependencies
+        run: npm install opencc-js@1.4.2 --no-save --ignore-scripts
+
+      - name: Run music audit
+        env:
+          RESET_BAD: ${{ inputs.reset_bad == true && 'true' || 'false' }}
+        run: node scripts/audit-music.mjs
+
+      - name: Write summary
+        run: |
+          if [ -f "audit-music-report.md" ]; then
+            cat audit-music-report.md >> "$GITHUB_STEP_SUMMARY"
+            rm -f audit-music-report.md
+          fi
+
+      - name: Commit reset changes
+        env:
+          RESET_BAD: ${{ inputs.reset_bad == true && 'true' || 'false' }}
+        run: |
+          if [ "$RESET_BAD" != "true" ]; then
+            echo "Read-only audit mode; skipping commit."
+            exit 0
+          fi
+          node scripts/verify.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/music.json
+          if ! git diff --staged --quiet; then
+            git commit -m "chore: reset live or mismatched music previews [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
+            git push
+          else
+            echo "No bad music entries to reset."
+          fi
