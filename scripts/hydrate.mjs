@@ -35,6 +35,12 @@ const ID_PREFIX = {
   music: "m"
 };
 
+const BAD_VERSION_RE =
+  /\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one)\b|演唱[會会]|現場|现场|巡演|巡迴|巡回|音乐节|音樂節|跨年|春晚|我是歌手|歌手·|歌手\s*\d|歌手当打|歌手當打|聲生不息|声生不息|蒙面唱將|蒙面唱将|蒙面歌王|中國好聲音|中国好声音|伴奏|純音樂|纯音乐|卡拉ok|翻唱|重唱|改編|改编|串烧|串燒|组曲|組曲|致敬|音樂會|音乐会/i;
+
+const COMPILATION_RE =
+  /精選|精选|greatest hits|best of|essential|collection|anthology|compilation|discography|全集|珍藏|真經典|真经典|極品音色|极品音色|金曲|老歌|回憶|回忆|寶麗金.*系列|宝丽金.*系列|復黑王|复黑王|101|合輯|合辑|群星|various artists|紀念[輯集]?|纪念[辑集]?|典藏|世紀|世纪|經典|经典|super hits|gold|ultimate|renext/i;
+
 const args = process.argv.slice(2);
 const RETRY_MISSING =
   args.includes("--retry-missing") || process.env.RETRY_MISSING === "true";
@@ -66,9 +72,6 @@ const MANUAL_OVERRIDES = {
 };
 
 let rateLimitHits = 0;
-let animationOnly = false;
-// TMDB ids confirmed as wrong matches
-const BLOCKED = new Set([9335, 1463230, 253248, 53006, 108454, 949998, 1072975, 196557, 505778, 1599189, 153825]);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -85,6 +88,10 @@ function normalizeText(str = "") {
 
 function previewKey(url = "") {
   return String(url || "").trim().split("?")[0];
+}
+
+function isBadVersion(title = "", album = "") {
+  return BAD_VERSION_RE.test(`${title} ${album}`);
 }
 
 function isChineseOrigin(item) {
@@ -117,7 +124,7 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Hydrator/2.2" }
+        headers: { "User-Agent": "MeloMillion-Hydrator/2.3" }
       });
 
       if (res.status === 401) {
@@ -192,7 +199,6 @@ async function searchTmdbEndpoint(type, query, year, strictYear = true, targetTi
 
   const { data } = await fetchJsonWithRetry(url);
   if (!data?.results?.length) return null;
-  data.results = data.results.filter((r) => !BLOCKED.has(r.id) && (!animationOnly || r.genre_ids?.includes(16)));
 
   const normQuery = normalizeText(query);
   const normTargets = [...new Set([normQuery, ...targetTitles.map(normalizeText)].filter(Boolean))];
@@ -287,7 +293,6 @@ function buildFallbackQueries(sc, tc) {
 }
 
 async function searchTmdbMedia(category, sc, year, tc) {
-  animationOnly = category === "animation";
   const override = MANUAL_OVERRIDES[`${category}:${year}:${sc}`];
   if (override?.tmdbId) {
     return await fetchTmdbById(
@@ -354,9 +359,16 @@ async function fetchTmdbTrailer(type, id) {
 }
 
 function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPreviewUrls) {
-  const tName = normalizeText(result.trackName || "");
+  const rawTrack = result.trackName || "";
+  const rawAlbum = result.collectionName || "";
+  const tName = normalizeText(rawTrack);
   const aName = normalizeText(result.artistName || "");
   if (!tName) return -1;
+
+  // Hard reject live, concert, tour, remix, karaoke, instrumental, and cover versions
+  if (isBadVersion(rawTrack, rawAlbum)) {
+    return -1;
+  }
 
   // Never reuse a previewUrl already assigned to another song
   if (result.previewUrl && usedPreviewUrls.has(previewKey(result.previewUrl))) {
@@ -379,9 +391,8 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
     normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)));
 
   if (artistMatch) score += 60;
-  else if (hasArtistList) return -1;
+  else if (hasArtistList) score -= 30;
 
-  // Require artist match on the US store to avoid unrelated English tracks
   if (country === "US" && hasArtistList && !artistMatch) {
     return -1;
   }
@@ -391,10 +402,15 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
   const relYear = result.releaseDate ? Number(String(result.releaseDate).slice(0, 4)) : 0;
   if (year && relYear) {
     const diff = Math.abs(relYear - Number(year));
-    if (diff === 0) score += 30;
-    else if (diff === 1) score += 20;
+    if (diff === 0) score += 40;
+    else if (diff === 1) score += 25;
     else if (diff === 2) score += 10;
-    else if (diff > 5) score -= 15;
+    else if (diff > 5) score -= 20;
+  }
+
+  // Softly penalize compilations/reissues so original studio albums always win
+  if (COMPILATION_RE.test(rawAlbum)) {
+    score -= 40;
   }
 
   return score;
@@ -432,14 +448,13 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, usedPreviewUrls
   ];
 
   for (const country of ["TW", "HK", "US"]) {
-    // Only search TW/HK with bare title; require artist in query on US store
     const countryTerms =
       country === "US"
         ? searchTerms.filter((t) => t !== sc && t !== tc)
         : searchTerms;
 
     for (const term of [...new Set(countryTerms)]) {
-      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=15&country=${country}`;
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=25&country=${country}`;
       const { data, rateLimited } = await fetchJsonWithRetry(url, {
         retries: 3,
         baseDelay: 4000
@@ -495,12 +510,13 @@ async function fetchDeezerCover(sc, tc, creator, creatorTc) {
   ];
 
   for (const q of [...new Set(queries)]) {
-    const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=5`;
+    const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=10`;
     const { data } = await fetchJsonWithRetry(url, { retries: 2, baseDelay: 1500 });
     const list = data?.data || [];
     if (!list.length) continue;
 
-    const hit = list.find((item) => {
+    const candidates = list.filter((item) => {
+      if (isBadVersion(item.title || "", item.album?.title || "")) return false;
       const tName = normalizeText(item.title || item.title_short || "");
       const aName = normalizeText(item.artist?.name || "");
       const titleOk = normTitles.some(
@@ -511,6 +527,10 @@ async function fetchDeezerCover(sc, tc, creator, creatorTc) {
         normArtists.some((ac) => ac && (aName.includes(ac) || ac.includes(aName)));
       return titleOk && artistOk;
     });
+
+    const hit =
+      candidates.find((c) => !COMPILATION_RE.test(c.album?.title || "")) ||
+      candidates[0];
 
     if (hit?.album) {
       return hit.album.cover_xl || hit.album.cover_big || hit.album.cover_medium || null;
@@ -568,7 +588,6 @@ async function processCategory(category, missingReport) {
     }
   }
 
-  // Detect duplicate previewUrls in existing music cache and reserve healthy ones
   const duplicatePreviewKeys = new Set();
   const usedPreviewUrls = new Set();
   if (category === "music") {
@@ -583,7 +602,23 @@ async function processCategory(category, missingReport) {
     }
     for (const [k, c] of counts.entries()) {
       if (c > 1) duplicatePreviewKeys.add(k);
-      else usedPreviewUrls.add(k);
+    }
+
+    // Reserve previewUrls only for healthy slots whose title still matches rawData
+    for (const [year, list] of Object.entries(rawData)) {
+      const existingList = existingData[year] || [];
+      for (let i = 0; i < (list || []).length; i++) {
+        const parsed = parseRawItem(list[i]);
+        const id = `${ID_PREFIX[category]}${year}_${i + 1}`;
+        const existing = existingList.find((x) => x.id === id);
+        if (!existing?.previewUrl) continue;
+        const existingTitle = (existing.sc || existing.tc || "").trim();
+        const same = existingTitle && (existingTitle === parsed.sc || existingTitle === parsed.tc);
+        const k = previewKey(existing.previewUrl);
+        if (same && k && !duplicatePreviewKeys.has(k)) {
+          usedPreviewUrls.add(k);
+        }
+      }
     }
     if (duplicatePreviewKeys.size > 0) {
       console.log(`Detected ${duplicatePreviewKeys.size} duplicate previewUrl group(s); affected songs will be re-fetched.`);
@@ -714,7 +749,6 @@ async function processCategory(category, missingReport) {
         }
 
         if (hit?.id) {
-          if (tmdbId !== hit.id) { poster = null; overview = ""; trailerKey = ""; }
           tmdbId = hit.id;
           const mediaType = hit.mediaType || (category === "tv" ? "tv" : "movie");
           if (hit.poster_path) {
