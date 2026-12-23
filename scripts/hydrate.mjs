@@ -66,6 +66,9 @@ const MANUAL_OVERRIDES = {
 };
 
 let rateLimitHits = 0;
+let animationOnly = false;
+// TMDB ids confirmed as wrong matches
+const BLOCKED = new Set([9335, 1463230, 253248, 53006, 108454, 949998, 1072975, 196557, 505778, 1599189, 153825]);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -189,6 +192,7 @@ async function searchTmdbEndpoint(type, query, year, strictYear = true, targetTi
 
   const { data } = await fetchJsonWithRetry(url);
   if (!data?.results?.length) return null;
+  data.results = data.results.filter((r) => !BLOCKED.has(r.id) && (!animationOnly || r.genre_ids?.includes(16)));
 
   const normQuery = normalizeText(query);
   const normTargets = [...new Set([normQuery, ...targetTitles.map(normalizeText)].filter(Boolean))];
@@ -283,6 +287,7 @@ function buildFallbackQueries(sc, tc) {
 }
 
 async function searchTmdbMedia(category, sc, year, tc) {
+  animationOnly = category === "animation";
   const override = MANUAL_OVERRIDES[`${category}:${year}:${sc}`];
   if (override?.tmdbId) {
     return await fetchTmdbById(
@@ -374,7 +379,7 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
     normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)));
 
   if (artistMatch) score += 60;
-  else if (hasArtistList) score -= 30;
+  else if (hasArtistList) return -1;
 
   // Require artist match on the US store to avoid unrelated English tracks
   if (country === "US" && hasArtistList && !artistMatch) {
@@ -709,6 +714,7 @@ async function processCategory(category, missingReport) {
         }
 
         if (hit?.id) {
+          if (tmdbId !== hit.id) { poster = null; overview = ""; trailerKey = ""; }
           tmdbId = hit.id;
           const mediaType = hit.mediaType || (category === "tv" ? "tv" : "movie");
           if (hit.poster_path) {

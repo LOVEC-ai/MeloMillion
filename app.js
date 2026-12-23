@@ -15,7 +15,7 @@ const THEMES = {
   c: { label:"水墨年鉴", short:"水墨", en:"INK ALMANAC", dot:"#bf2c26", tag:"岁序更替，十选留一 · 钤印为定，以作年鉴", hint:"一年十选，择一而留。点选册页，下方钤印为定。", confirm:"钤印 · 留", result:"你的岁选长卷", champ:"🏮", vs:"对 · 二者择一，落子无悔" }
 };
 
-const REGIONS = [["all","全部"],["CN","大陆"],["HK","香港"],["TW","台湾"],["MO","澳门"]];
+const REGIONS = [["all","全部"],["CN","大陆"],["HK","香港"],["TW","台湾"],["MO","澳门"],["SG","新加坡"],["MY","马来西亚"]];
 const GENRES_BY_CAT = {
   music: [["all","全部"],["mandopop","国语"],["cantopop","粤语"],["hokkien","闽南/方言"],["rock_folk","摇滚/民谣"]],
   movie: [["all","全部"],["drama","剧情"],["comedy","喜剧"],["action","动作/武侠"],["romance","爱情"],["scifi","科幻/奇幻"]],
@@ -51,7 +51,7 @@ let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "al
 
 let CATALOGS = Object.create(null), ITEMS_BY_ID = Object.create(null), TRIVIA = Object.create(null);
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
-let seqActive = false, seqIdx = 0, seqSkipTimer = null;
+let seqActive = false, seqIdx = 0, seqSkipTimer = null, playToken = 0, dmVoted = null;
 let votesMap = Object.create(null), rankCache = Object.create(null), dmChampion = null, curRankTab = "save", dmTotal = 0;
 let au = new Audio(), playingEl = null, _sb = null;
 au.muted = muted;
@@ -66,21 +66,16 @@ function shuffleArray(arr) {
   }
   return a;
 }
-function pickUpToTen(items, cacheKey, lockedId = null) {
+function pickUpToTen(items, cacheKey, locked = []) {
   if (items.length <= 10) return items;
   if (yearRandomCache.has(cacheKey)) {
     const ids = yearRandomCache.get(cacheKey);
     const hit = items.filter(it => ids.has(it.id));
     if (hit.length === 10) return hit;
   }
-  let picked;
-  if (lockedId && items.some(it => it.id === lockedId)) {
-    const lockedItem = items.find(it => it.id === lockedId);
-    const rest = shuffleArray(items.filter(it => it.id !== lockedId)).slice(0, 9);
-    picked = shuffleArray([lockedItem, ...rest]);
-  } else {
-    picked = shuffleArray(items).slice(0, 10);
-  }
+  const keep = items.filter(it => locked.includes(it.id));
+  const rest = shuffleArray(items.filter(it => !locked.includes(it.id))).slice(0, 10 - keep.length);
+  const picked = shuffleArray([...keep, ...rest]);
   yearRandomCache.set(cacheKey, new Set(picked.map(it => it.id)));
   return picked;
 }
@@ -232,7 +227,7 @@ function cnYear(y) {
 function hash(s) { let h = 0; for (const c of (s || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
 function openModal(h) { $("mbody").innerHTML = h; $("modal").hidden = false; }
-function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
+function closeModal() { if (playingEl && $("mbody").contains(playingEl)) stopAudio(); $("modal").hidden = true; $("mbody").innerHTML = ""; }
 
 let _actx = null;
 function playSfx(kind) {
@@ -276,7 +271,7 @@ async function ensureCatalogLoaded(cat) {
   if (CATALOG_PROMISES[cat]) return CATALOG_PROMISES[cat];
   CATALOG_PROMISES[cat] = (async () => {
     try {
-      const r = await fetch(`./data/${cat}.json?v=24`);
+      const r = await fetch(`./data/${cat}.json?v=25`);
       if (r.ok) {
         CATALOGS[cat] = await r.json();
         Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -327,7 +322,7 @@ async function sendVote(cat, year, item, isDm = false) {
   return true;
 }
 
-function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}`; }
+function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}` + (FRIEND_BATTLE ? `_b${hash(location.search)}` : ""); }
 function loadState() {
   try {
     const s = JSON.parse(ls(stateKey()));
@@ -344,10 +339,10 @@ function buildRounds() {
   return Object.keys(catData).sort().filter(y => Number(y) >= minY && Number(y) <= maxY).map(y => {
     const filtered = (catData[y] || []).filter(it => fGenre === "all" || it.genre === fGenre);
     const cacheKey = `${curCat}:${fGenre}:${y}`;
-    const lockedId = S?.picks?.[y] || null;
+    const locked = [S?.picks?.[y], FRIEND_BATTLE?.cat === curCat ? FRIEND_BATTLE.picks[y] : null];
     return {
       y,
-      items: pickUpToTen(filtered, cacheKey, lockedId)
+      items: pickUpToTen(filtered, cacheKey, locked)
     };
   }).filter(r => r.items.length > 0);
 }
@@ -387,6 +382,7 @@ function showTriviaFor(it, year) {
 }
 
 function stopAudio(keepSeq = false) {
+  playToken++;
   clearTimeout(seqSkipTimer);
   if (!keepSeq) seqActive = false;
   au.pause();
@@ -439,6 +435,7 @@ async function resolveAudioUrl(el, it, forceRefresh = false) {
 
 async function playSong(el, it, fromSeq = false) {
   stopAudio(fromSeq);
+  const token = playToken;
   if (muted) {
     if (fromSeq) {
       seqActive = false;
@@ -452,6 +449,7 @@ async function playSong(el, it, fromSeq = false) {
   if (btn) btn.textContent = "…";
   const hadCachedUrl = Boolean(it.previewUrl);
   let url = await resolveAudioUrl(el, it, false);
+  if (token !== playToken) { if (btn) btn.textContent = "▶"; return false; }
   if (!url) {
     if (btn) btn.textContent = "▶";
     if (!fromSeq) toast(L("未找到官方试听"));
@@ -469,8 +467,10 @@ async function playSong(el, it, fromSeq = false) {
     playingEl = el;
     return true;
   } catch (err) {
+    if (token !== playToken) { if (btn) btn.textContent = "▶"; return false; }
     if (hadCachedUrl && err?.name !== "NotAllowedError") {
       url = await resolveAudioUrl(el, it, true);
+      if (token !== playToken) return false;
       if (url) {
         au.src = url;
         try {
@@ -511,6 +511,7 @@ function updateSeqBanner(html, show = true, showControls = false) {
   const nb = $("seqNextBtn");
   if (nb) nb.onclick = () => {
     const nextIdx = seqIdx + 1;
+    seqActive = true;
     stopAudio(true);
     runMusicSequenceStep(nextIdx);
   };
@@ -549,7 +550,7 @@ async function runMusicSequenceStep(idx) {
   const hasMore = idx + 1 < r.items.length;
   updateSeqBanner(`${escHtml(L("盲盒试听揭晓中"))}：${escHtml(L("第"))} ${idx + 1} / ${r.items.length} ${escHtml(L("首"))} · 《${escHtml(itemTitle(it))}》— ${escHtml(itemCreator(it))}`, true, hasMore);
   const ok = await playSong(card, it, true);
-  if (!seqActive) return;
+  if (!seqActive || seqIdx !== idx) return;
 
   if (!ok && !muted) {
     updateSeqBanner(`⏭ 《${escHtml(itemTitle(it))}》${escHtml(L("暂缺试听源，即将揭晓下一首..."))}`, true, false);
@@ -734,7 +735,7 @@ async function renderPlay(instant) {
 
   const g = $("grid"); g.innerHTML = "";
   const wizardOpen = !$("wizardOverlay").hidden;
-  const isSeqMusic = curCat === "music" && !showVotes && !instant && !wizardOpen;
+  const isSeqMusic = curCat === "music" && !showVotes && !instant && !wizardOpen && $("modal").hidden;
 
   r.items.forEach((it, i) => {
     const el = buildCard(it, i, "round", r.y, totalVotes, showVotes);
@@ -837,8 +838,7 @@ function advanceRound() {
     const dStart = finishedYear - 9;
     const decadePicks = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
     if (decadePicks.length >= 1) {
-      stopAudio();
-      setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 220);
+      openHalftimeModal(dStart, finishedYear, decadePicks);
     }
   }
 }
@@ -1055,12 +1055,14 @@ async function renderChamp() {
   const T = THEMES[design]; $("cup").textContent = T.champ; $("champTitle").textContent = L("唯一的幸存者");
   const p = pool[0]; dmChampion = p;
   if (p) {
-    playSfx("win");
-    await sendVote(curCat, p.y, p.s, true);
     $("champCard").innerHTML = `<div class="pickrow"><div class="y">${escHtml(p.y)}</div><img class="rart" alt=""/><div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div></div>`;
     const img = $("champCard").querySelector(".rart");
     if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
-    if (design === "b") burst(innerWidth / 2, innerHeight / 2);
+    if (p !== dmVoted) {
+      dmVoted = p; playSfx("win");
+      if (design === "b") burst(innerWidth / 2, innerHeight / 2);
+      sendVote(curCat, p.y, p.s, true);
+    }
   } else $("champCard").innerHTML = "";
   $("champPosterBtn").textContent = L("📥 导出冠军海报 (PNG)");
   $("backBtn").textContent = S.round < ROUNDS.length ? L("↩ 继续下一十年") : L("↩ 返回名单");
@@ -1182,17 +1184,12 @@ function openWizard(battleMode = false) {
 
       $("wizGoBtn").disabled = true;
       await ensureCatalogLoaded(tmpCat);
+      if (!CATALOGS[tmpCat]) { toast(L("数据加载失败，请重试")); $("wizGoBtn").disabled = false; return; }
 
       curCat = tmpCat; fGenre = tmpGenre; fEra = tmpEra;
       ls("so_cat", curCat); ls("so_genre", fGenre); ls("so_era", fEra);
 
-      if (battleMode && FRIEND_BATTLE) {
-        pausedAfterVote = false;
-        S = { round: 0, picks: {} };
-        persist();
-      } else {
-        S = loadState();
-      }
+      S = loadState();
       ROUNDS = buildRounds();
       if (S.round < 0) S.round = 0;
       sel = null;
@@ -1350,8 +1347,7 @@ async function exportSharePoster(champ) {
   ctx.fillStyle = pal.ac; ctx.font = "bold 30px sans-serif";
   ctx.fillText(`📜 ${L("我的保留清单")} (${list.length} ${L("年")})`, 76, 906);
 
-  const step = Math.max(1, Math.floor(list.length / 16));
-  const picksShow = list.filter((_, i) => i % step === 0).slice(0, 16);
+  const picksShow = list.length <= 16 ? list : Array.from({ length: 16 }, (_, i) => list[Math.round(i * (list.length - 1) / 15)]);
   picksShow.forEach((p, idx) => {
     const col = idx % 2, row = Math.floor(idx / 2);
     const x = 76 + col * 476, y = 970 + row * 100;
@@ -1536,7 +1532,7 @@ document.addEventListener("keydown", e => {
 
   (async () => {
     try {
-      const tr = await fetch("./data/trivia.json?v=24");
+      const tr = await fetch("./data/trivia.json?v=25");
       if (tr.ok) TRIVIA = await tr.json();
     } catch {}
   })();

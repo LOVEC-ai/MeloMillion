@@ -187,7 +187,7 @@ async function itunesTrivia(item, year) {
   const titleTc = (item.tc || item.sc || "").trim();
   if (!titleSc && !titleTc) return "";
 
-  const artistParts = (item.creator || "")
+  const artistParts = `${item.creator || ""}/${item.creatorTc || ""}`
     .split(/[/|、&]/)
     .map((s) => s.trim())
     .filter(Boolean);
@@ -228,7 +228,7 @@ async function itunesTrivia(item, year) {
             (ac) => ac && (an === ac || an.includes(ac) || ac.includes(an))
           );
           if (artistOk) score += 60;
-          else if (normArtists.length > 0) score -= 30;
+          else if (normArtists.length > 0) return { x, score: -1, diff: 9999 };
 
           const relYear = x.releaseDate ? Number(String(x.releaseDate).slice(0, 4)) : 0;
           const diff = relYear && year ? Math.abs(relYear - Number(year)) : 9999;
