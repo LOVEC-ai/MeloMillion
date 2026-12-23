@@ -8,8 +8,7 @@
     ["京华春梦", "汪明荃", "HK", "cantopop"],
     ["龙的传人", "李建复", "TW", "mandopop"],
     ["被遗忘的时光", "蔡琴", "TW", "mandopop"],
-    ["秋蝉", "杨芳仪 / 徐晓菁", "TW", "mandopop"],
-    ["乡间小路", "叶佳修 / 潘安邦", "TW", "mandopop"]
+    ["秋蝉", "杨芳仪 / 徐晓菁", "TW", "mandopop"]
   ],
   "1981": [
     ["旧梦不须记", "雷安娜", "HK", "cantopop"],
@@ -34,24 +33,19 @@
     ["涟漪", "陈百强", "HK", "cantopop"],
     ["忘尽心中情", "叶振棠", "HK", "cantopop"],
     ["雨丝·情愁", "谭咏麟", "HK", "cantopop"],
-    ["天天天蓝", "潘越云", "TW", "mandopop"],
-    ["我是中国人", "张明敏", "HK", "mandopop"]
+    ["天天天蓝", "潘越云", "TW", "mandopop"]
   ],
   "1983": [
     ["铁血丹心", "罗文 / 甄妮", "HK", "cantopop"],
     ["世间始终你好", "罗文 / 甄妮", "HK", "cantopop"],
     ["偏偏喜欢你", "陈百强", "HK", "cantopop"],
-    ["漫步人生路", "邓丽君", "TW", "cantopop"],
     ["酒干倘卖无", "苏芮", "TW", "rock_folk"],
     ["一样的月光", "苏芮", "TW", "rock_folk"],
     ["是否", "苏芮", "TW", "mandopop"],
     ["风继续吹", "张国荣", "HK", "cantopop"],
-    ["一剪梅", "费玉清", "TW", "mandopop"],
-    ["赤的疑惑", "梅艳芳", "HK", "cantopop"]
+    ["一剪梅", "费玉清", "TW", "mandopop"]
   ],
   "1984": [
-    ["Monica", "张国荣", "HK", "cantopop"],
-    ["爱在深秋", "谭咏麟", "HK", "cantopop"],
     ["爱的根源", "谭咏麟", "HK", "cantopop"],
     ["似水流年", "梅艳芳", "HK", "cantopop"],
     ["我的中国心", "张明敏", "HK", "mandopop"],
@@ -59,7 +53,8 @@
     ["梦驼铃", "费玉清", "TW", "mandopop"],
     ["最后一夜", "蔡琴", "TW", "mandopop"],
     ["期待再相会", "陈盈洁 / 潘健", "TW", "hokkien"],
-    ["回娘家", "朱明瑛", "CN", "mandopop"]
+    ["回娘家", "朱明瑛", "CN", "mandopop"],
+    ["故乡的云", "文章", "TW", "mandopop"]
   ],
   "1985": [
     ["爱情陷阱", "谭咏麟", "HK", "cantopop"],
@@ -83,20 +78,17 @@
     ["婚纱背后", "徐小凤", "HK", "cantopop"],
     ["张三的歌", "李寿全", "TW", "rock_folk"],
     ["海上花", "甄妮", "HK", "mandopop"],
-    ["让世界充满爱", "群星", "CN", "mandopop"]
+    ["让世界充满爱", "群星", "CN", "mandopop"],
+    ["粉红色的回忆", "韩宝仪", "TW", "mandopop"],
+    ["东方之珠", "关正杰", "HK", "cantopop"]
   ],
   "1987": [
     ["一场游戏一场梦", "王杰", "TW", "mandopop"],
     ["大约在冬季", "齐秦", "TW", "mandopop"],
-    ["我只在乎你", "邓丽君", "TW", "mandopop"],
-    ["冬天里的一把火", "费翔", "TW", "mandopop"],
-    ["故乡的云", "费翔", "TW", "mandopop"],
     ["无心睡眠", "张国荣", "HK", "cantopop"],
     ["共同渡过", "张国荣", "HK", "cantopop"],
     ["太阳星辰", "张学友", "HK", "cantopop"],
-    ["千亿个夜晚", "林子祥", "HK", "cantopop"],
-    ["粉红色的回忆", "韩宝仪", "TW", "mandopop"],
-    ["月半小夜曲", "李克勤", "HK", "cantopop"]
+    ["千亿个夜晚", "林子祥", "HK", "cantopop"]
   ],
   "1988": [
     ["爱拼才会赢", "叶启田", "TW", "hokkien"],
@@ -107,14 +99,11 @@
     ["胭脂扣", "梅艳芳", "HK", "cantopop"],
     ["真的汉子", "林子祥", "HK", "cantopop"],
     ["忘了你忘了我", "王杰", "TW", "mandopop"],
-    ["黄土高坡", "杭天琪 / 范琳琳", "CN", "rock_folk"],
     ["跟着感觉走", "苏芮", "TW", "mandopop"],
     ["我的未来不是梦", "张雨生", "TW", "mandopop"],
     ["水中花", "谭咏麟", "HK", "cantopop"]
   ],
   "1989": [
-    ["千千阙歌", "陈慧娴", "HK", "cantopop"],
-    ["夕阳之歌", "梅艳芳", "HK", "cantopop"],
     ["真的爱你", "Beyond", "HK", "cantopop"],
     ["一生何求", "陈百强", "HK", "cantopop"],
     ["一生不变", "李克勤", "HK", "cantopop"],
@@ -141,8 +130,6 @@
     ["每天爱你多一些", "张学友", "HK", "cantopop"],
     ["一起走过的日子", "刘德华", "HK", "cantopop"],
     ["男儿当自强", "林子祥", "HK", "cantopop"],
-    ["东方之珠", "罗大佑", "TW", "mandopop"],
-    ["追梦人", "凤飞飞", "TW", "mandopop"],
     ["潇洒走一回", "叶倩文", "HK", "mandopop"],
     ["让我欢喜让我忧", "周华健", "TW", "mandopop"],
     ["认错", "优客李林", "TW", "mandopop"],
@@ -150,12 +137,9 @@
     ["向前走", "林强", "TW", "hokkien"],
     ["亲密爱人", "梅艳芳", "HK", "mandopop"],
     ["凡人歌", "李宗盛", "TW", "rock_folk"],
-    ["爱", "小虎队", "TW", "mandopop"],
-    ["来生缘", "刘德华", "HK", "mandopop"]
+    ["爱", "小虎队", "TW", "mandopop"]
   ],
   "1992": [
-    ["红日", "李克勤", "HK", "cantopop"],
-    ["容易受伤的女人", "王菲", "HK", "cantopop"],
     ["分手总要在雨天", "张学友", "HK", "cantopop"],
     ["大海", "张雨生", "TW", "mandopop"],
     ["水手", "郑智化", "TW", "mandopop"],
@@ -171,7 +155,6 @@
     ["海阔天空", "Beyond", "HK", "cantopop"],
     ["执迷不悔", "王菲", "HK", "cantopop"],
     ["爱如潮水", "张信哲", "TW", "mandopop"],
-    ["花心", "周华健", "TW", "mandopop"],
     ["当爱已成往事", "林忆莲 / 李宗盛", "TW", "mandopop"],
     ["新鸳鸯蝴蝶梦", "黄安", "TW", "mandopop"],
     ["牵手", "苏芮", "TW", "mandopop"],
@@ -222,10 +205,10 @@
     ["男人最痛", "许志安", "HK", "cantopop"],
     ["爱不爱我", "零点乐队", "CN", "rock_folk"],
     ["Last Dance", "伍佰", "TW", "rock_folk"],
-    ["独角戏", "许茹芸", "TW", "mandopop"]
+    ["独角戏", "许茹芸", "TW", "mandopop"],
+    ["心太软", "任贤齐", "TW", "mandopop"]
   ],
   "1997": [
-    ["心太软", "任贤齐", "TW", "mandopop"],
     ["朋友", "周华健", "TW", "mandopop"],
     ["听海", "张惠妹", "TW", "mandopop"],
     ["爱很简单", "陶喆", "TW", "rock_folk"],
@@ -234,10 +217,11 @@
     ["你快乐所以我快乐", "王菲", "HK", "mandopop"],
     ["爱的初体验", "张震岳", "TW", "rock_folk"],
     ["与我常在", "陈奕迅", "HK", "cantopop"],
-    ["世界第一等", "伍佰", "TW", "hokkien"],
+    ["世界第一等", "刘德华", "HK", "hokkien"],
     ["阳光总在风雨后", "许美静", "SG", "mandopop"],
     ["女人花", "梅艳芳", "HK", "mandopop"],
-    ["人间", "王菲", "HK", "mandopop"]
+    ["人间", "王菲", "HK", "mandopop"],
+    ["约定", "王菲", "HK", "cantopop"]
   ],
   "1998": [
     ["红豆", "王菲", "HK", "mandopop"],
@@ -246,10 +230,9 @@
     ["对面的女孩看过来", "任贤齐", "TW", "mandopop"],
     ["天下无双", "陈奕迅", "HK", "cantopop"],
     ["月亮惹的祸", "张宇", "TW", "mandopop"],
-    ["很爱很爱你", "刘若英", "TW", "mandopop"],
     ["Di Da Di", "李玟", "TW", "mandopop"],
     ["记事本", "陈慧琳", "HK", "mandopop"],
-    ["神啊，救救我", "陈小春", "HK", "mandopop"],
+    ["神啊，救救我", "陈小春", "HK", "cantopop"],
     ["伤心太平洋", "任贤齐", "TW", "mandopop"],
     ["好汉歌", "刘欢", "CN", "mandopop"],
     ["雨蝶", "李翊君", "TW", "mandopop"],
@@ -262,7 +245,6 @@
     ["白桦林", "朴树", "CN", "rock_folk"],
     ["志明与春娇", "五月天", "TW", "hokkien"],
     ["找自己", "陶喆", "TW", "rock_folk"],
-    ["约定", "周蕙", "TW", "mandopop"],
     ["最美", "羽泉", "CN", "mandopop"],
     ["我可以抱你吗", "张惠妹", "TW", "mandopop"],
     ["幸福摩天轮", "陈奕迅", "HK", "cantopop"],
@@ -276,9 +258,7 @@
     ["憨人", "五月天", "TW", "hokkien"],
     ["至少还有你", "林忆莲", "HK", "mandopop"],
     ["给自己的情书", "王菲", "HK", "cantopop"],
-    ["后来", "刘若英", "TW", "mandopop"],
-    ["天黑黑", "孙燕姿", "TW", "mandopop"],
-    ["盛夏的果实", "莫文蔚", "HK", "mandopop"],
+    ["天黑黑", "孙燕姿", "SG", "mandopop"],
     ["花花宇宙", "陈慧琳", "HK", "cantopop"],
     ["冷酷到底", "羽泉", "CN", "rock_folk"],
     ["勇气", "梁静茹", "MY", "mandopop"],
@@ -294,7 +274,7 @@
     ["情非得已", "庾澄庆", "TW", "mandopop"],
     ["流年", "王菲", "HK", "mandopop"],
     ["一生有你", "水木年华", "CN", "rock_folk"],
-    ["绿光", "孙燕姿", "TW", "mandopop"],
+    ["绿光", "孙燕姿", "SG", "mandopop"],
     ["野孩子", "杨千嬅", "HK", "cantopop"],
     ["明爱暗恋补习社", "Twins", "HK", "cantopop"],
     ["好想好想", "古巨基", "HK", "mandopop"],
@@ -308,7 +288,7 @@
     ["黑色柳丁", "陶喆", "TW", "rock_folk"],
     ["蓝莲花", "许巍", "CN", "rock_folk"],
     ["痴心绝对", "李圣杰", "TW", "mandopop"],
-    ["分手快乐", "梁静茹", "TW", "mandopop"],
+    ["分手快乐", "梁静茹", "MY", "mandopop"],
     ["无所谓", "杨坤", "CN", "mandopop"],
     ["热带雨林", "S.H.E", "TW", "mandopop"],
     ["无间道", "刘德华 / 梁朝伟", "HK", "cantopop"],
@@ -318,31 +298,30 @@
   ],
   "2003": [
     ["晴天", "周杰伦", "TW", "mandopop"],
-    ["十年", "陈奕迅", "HK", "mandopop"],
     ["下一站天后", "Twins", "HK", "cantopop"],
     ["生如夏花", "朴树", "CN", "rock_folk"],
     ["Super Star", "S.H.E", "TW", "mandopop"],
     ["看我72变", "蔡依林", "TW", "mandopop"],
-    ["遇见", "孙燕姿", "TW", "mandopop"],
+    ["遇见", "孙燕姿", "SG", "mandopop"],
     ["七友", "梁汉文", "HK", "cantopop"],
     ["暗香", "沙宝亮", "CN", "mandopop"],
     ["风吹的愿望", "江蕙", "TW", "hokkien"],
-    ["突然的自我", "伍佰", "TW", "rock_folk"],
+    ["突然的自我", "黄小琥", "TW", "mandopop"],
     ["再度重相逢", "伍佰", "TW", "rock_folk"],
-    ["七月七日晴", "许慧欣", "TW", "mandopop"]
+    ["七月七日晴", "许慧欣", "TW", "mandopop"],
+    ["传奇", "李健", "CN", "mandopop"]
   ],
   "2004": [
     ["七里香", "周杰伦", "TW", "mandopop"],
-    ["江南", "林俊杰", "TW", "mandopop"],
+    ["江南", "林俊杰", "SG", "mandopop"],
     ["2002年的第一场雪", "刀郎", "CN", "mandopop"],
     ["我们的爱", "F.I.R. 飞儿乐团", "TW", "rock_folk"],
     ["波斯猫", "S.H.E", "TW", "mandopop"],
     ["爱你", "王心凌", "TW", "mandopop"],
-    ["宁夏", "梁静茹", "TW", "mandopop"],
+    ["宁夏", "梁静茹", "MY", "mandopop"],
     ["飞得更高", "汪峰", "CN", "rock_folk"],
     ["小城大事", "杨千嬅", "HK", "cantopop"],
     ["爱与诚", "古巨基", "HK", "cantopop"],
-    ["第一次爱的人", "王心凌", "TW", "mandopop"],
     ["倒带", "蔡依林", "TW", "mandopop"],
     ["遗失的美好", "张韶涵", "TW", "mandopop"],
     ["曾经的你", "许巍", "CN", "rock_folk"],
@@ -354,7 +333,7 @@
     ["夜曲", "周杰伦", "TW", "mandopop"],
     ["浮夸", "陈奕迅", "HK", "cantopop"],
     ["童话", "光良", "TW", "mandopop"],
-    ["一千年以后", "林俊杰", "TW", "mandopop"],
+    ["一千年以后", "林俊杰", "SG", "mandopop"],
     ["不得不爱", "潘玮柏 / 弦子", "TW", "mandopop"],
     ["一直很安静", "阿桑", "TW", "mandopop"],
     ["恋爱ing", "五月天", "TW", "rock_folk"],
@@ -362,33 +341,33 @@
     ["无赖", "郑中基", "HK", "cantopop"],
     ["寂寞沙洲冷", "周传雄", "TW", "mandopop"],
     ["笔记", "周笔畅", "CN", "mandopop"],
-    ["美丽的神话", "孙楠 / 韩红", "CN", "mandopop"]
+    ["美丽的神话", "孙楠 / 韩红", "CN", "mandopop"],
+    ["月亮之上", "凤凰传奇", "CN", "mandopop"]
   ],
   "2006": [
     ["千里之外", "周杰伦 / 费玉清", "TW", "mandopop"],
     ["富士山下", "陈奕迅", "HK", "cantopop"],
     ["隐形的翅膀", "张韶涵", "TW", "mandopop"],
     ["今天你要嫁给我", "陶喆 / 蔡依林", "TW", "mandopop"],
-    ["曹操", "林俊杰", "TW", "mandopop"],
+    ["曹操", "林俊杰", "SG", "mandopop"],
     ["大城小爱", "王力宏", "TW", "mandopop"],
     ["爱得太迟", "古巨基", "HK", "cantopop"],
     ["舞娘", "蔡依林", "TW", "mandopop"],
     ["认真的雪", "薛之谦", "CN", "mandopop"],
-    ["月亮之上", "凤凰传奇", "CN", "mandopop"],
     ["词不达意", "林忆莲", "HK", "mandopop"],
     ["西海情歌", "刀郎", "CN", "rock_folk"],
-    ["人质", "张惠妹", "TW", "mandopop"]
+    ["人质", "张惠妹", "TW", "mandopop"],
+    ["小情歌", "苏打绿", "TW", "rock_folk"],
+    ["滴答", "侃侃", "CN", "rock_folk"]
   ],
   "2007": [
     ["青花瓷", "周杰伦", "TW", "mandopop"],
-    ["爱情转移", "陈奕迅", "HK", "mandopop"],
-    ["小情歌", "苏打绿", "TW", "rock_folk"],
     ["思念是一种病", "张震岳 / 蔡健雅", "TW", "rock_folk"],
     ["钟无艳", "谢安琪", "HK", "cantopop"],
     ["酷爱", "张敬轩", "HK", "cantopop"],
     ["我们的歌", "王力宏", "TW", "mandopop"],
     ["日不落", "蔡依林", "TW", "mandopop"],
-    ["崇拜", "梁静茹", "TW", "mandopop"],
+    ["崇拜", "梁静茹", "MY", "mandopop"],
     ["该死的温柔", "马天宇", "CN", "mandopop"],
     ["淘汰", "陈奕迅", "HK", "mandopop"],
     ["我怀念的", "孙燕姿", "SG", "mandopop"],
@@ -400,7 +379,7 @@
   "2008": [
     ["稻香", "周杰伦", "TW", "mandopop"],
     ["突然好想你", "五月天", "TW", "rock_folk"],
-    ["小酒窝", "林俊杰 / 蔡卓妍", "TW", "mandopop"],
+    ["小酒窝", "林俊杰 / 蔡卓妍", "SG", "mandopop"],
     ["喜帖街", "谢安琪", "HK", "cantopop"],
     ["北京欢迎你", "群星", "CN", "mandopop"],
     ["画心", "张靓颖", "CN", "mandopop"],
@@ -434,9 +413,8 @@
   ],
   "2010": [
     ["烟花易冷", "周杰伦", "TW", "mandopop"],
-    ["传奇", "王菲", "HK", "mandopop"],
     ["陀飞轮", "陈奕迅", "HK", "cantopop"],
-    ["她说", "林俊杰", "TW", "mandopop"],
+    ["她说", "林俊杰", "SG", "mandopop"],
     ["身骑白马", "徐佳莹", "TW", "hokkien"],
     ["老男孩", "筷子兄弟", "CN", "rock_folk"],
     ["十年一刻", "苏打绿", "TW", "rock_folk"],
@@ -446,7 +424,8 @@
     ["最后一页", "江语晨", "TW", "mandopop"],
     ["给我一个理由忘记", "A-Lin", "TW", "mandopop"],
     ["如果这就是爱情", "张靓颖", "CN", "mandopop"],
-    ["星月神话", "金莎", "CN", "mandopop"]
+    ["星月神话", "金莎", "CN", "mandopop"],
+    ["时间都去哪儿了", "王铮亮", "CN", "mandopop"]
   ],
   "2011": [
     ["因为爱情", "陈奕迅 / 王菲", "HK", "mandopop"],
@@ -456,7 +435,7 @@
     ["我最亲爱的", "张惠妹", "TW", "mandopop"],
     ["年少无知", "林保怡 / 陈豪 / 黄德斌", "HK", "cantopop"],
     ["三寸天堂", "严艺丹", "CN", "mandopop"],
-    ["学不会", "林俊杰", "TW", "mandopop"],
+    ["学不会", "林俊杰", "SG", "mandopop"],
     ["星空", "五月天", "TW", "rock_folk"],
     ["依然爱你", "王力宏", "TW", "mandopop"],
     ["Letting Go", "蔡健雅", "SG", "mandopop"],
@@ -464,7 +443,8 @@
     ["贝加尔湖畔", "李健", "CN", "rock_folk"],
     ["南方姑娘", "赵雷", "CN", "rock_folk"],
     ["末班车", "萧煌奇", "TW", "mandopop"],
-    ["明天，你好", "牛奶咖啡", "CN", "rock_folk"]
+    ["明天，你好", "牛奶咖啡", "CN", "rock_folk"],
+    ["如果爱忘了", "戚薇", "CN", "mandopop"]
   ],
   "2012": [
     ["我的歌声里", "曲婉婷", "CN", "mandopop"],
@@ -473,16 +453,15 @@
     ["重口味", "陈奕迅", "HK", "cantopop"],
     ["到此为止", "连诗雅", "HK", "cantopop"],
     ["有点甜", "汪苏泷 / By2", "CN", "mandopop"],
-    ["滴答", "侃侃", "CN", "rock_folk"],
     ["恋无可恋", "古巨基", "HK", "cantopop"],
     ["想你的夜", "关喆", "CN", "mandopop"],
-    ["爱久见人心", "梁静茹", "TW", "mandopop"],
+    ["爱久见人心", "梁静茹", "MY", "mandopop"],
     ["一个人想着一个人", "曾沛慈", "TW", "mandopop"]
   ],
   "2013": [
     ["山丘", "李宗盛", "TW", "rock_folk"],
     ["董小姐", "宋冬野", "CN", "rock_folk"],
-    ["修炼爱情", "林俊杰", "TW", "mandopop"],
+    ["修炼爱情", "林俊杰", "SG", "mandopop"],
     ["李白", "李荣浩", "CN", "mandopop"],
     ["丑八怪", "薛之谦", "CN", "mandopop"],
     ["致青春", "王菲", "HK", "mandopop"],
@@ -496,12 +475,11 @@
   "2014": [
     ["平凡之路", "朴树", "CN", "rock_folk"],
     ["小苹果", "筷子兄弟", "CN", "mandopop"],
-    ["时间都去哪儿了", "王铮亮", "CN", "mandopop"],
     ["南山南", "马頔", "CN", "rock_folk"],
     ["喜剧之王", "李荣浩", "CN", "mandopop"],
     ["匆匆那年", "王菲", "HK", "mandopop"],
     ["以后别做朋友", "周兴哲", "TW", "mandopop"],
-    ["可惜没如果", "林俊杰", "TW", "mandopop"],
+    ["可惜没如果", "林俊杰", "SG", "mandopop"],
     ["青春常驻", "张敬轩", "HK", "cantopop"],
     ["青春修炼手册", "TFBOYS", "CN", "mandopop"],
     ["特别的人", "方大同", "HK", "mandopop"]
@@ -510,7 +488,7 @@
     ["小幸运", "田馥甄", "TW", "mandopop"],
     ["演员", "薛之谦", "CN", "mandopop"],
     ["默", "那英", "CN", "mandopop"],
-    ["不为谁而作的歌", "林俊杰", "TW", "mandopop"],
+    ["不为谁而作的歌", "林俊杰", "SG", "mandopop"],
     ["一次就好", "杨宗纬", "TW", "mandopop"],
     ["罗生门", "麦浚龙 / 谢安琪", "HK", "cantopop"],
     ["无条件", "陈奕迅", "HK", "cantopop"],
@@ -534,21 +512,21 @@
     ["小半", "陈粒", "CN", "rock_folk"],
     ["凄美地", "郭顶", "CN", "rock_folk"],
     ["缘分一道桥", "王力宏 / 谭维维", "TW", "mandopop"],
-    ["推开世界的门", "杨乃文", "TW", "rock_folk"]
+    ["推开世界的门", "杨乃文", "TW", "rock_folk"],
+    ["说散就散", "JC 陈泳彤", "HK", "mandopop"]
   ],
   "2017": [
     ["消愁", "毛不易", "CN", "rock_folk"],
-    ["起风了", "买辣椒也用券", "CN", "mandopop"],
     ["追光者", "岑宁儿", "HK", "mandopop"],
     ["凉凉", "张碧晨 / 杨宗纬", "CN", "mandopop"],
     ["体面", "于文文", "CN", "mandopop"],
     ["浪子回头", "茄子蛋", "TW", "hokkien"],
     ["鱼仔", "卢广仲", "TW", "hokkien"],
-    ["说散就散", "JC 陈泳彤", "HK", "mandopop"],
     ["戒烟", "李荣浩", "CN", "mandopop"],
     ["清白之年", "朴树", "CN", "rock_folk"],
     ["像我这样的人", "毛不易", "CN", "rock_folk"],
-    ["连名带姓", "张惠妹", "TW", "mandopop"]
+    ["连名带姓", "张惠妹", "TW", "mandopop"],
+    ["达拉崩吧", "洛天依 / 言和", "CN", "mandopop"]
   ],
   "2018": [
     ["年少有为", "李荣浩", "CN", "mandopop"],
@@ -559,7 +537,7 @@
     ["倒数", "G.E.M. 邓紫棋", "HK", "mandopop"],
     ["浪流连", "茄子蛋", "TW", "hokkien"],
     ["不染", "毛不易", "CN", "mandopop"],
-    ["往后余生", "马良 / 王贰浪", "CN", "rock_folk"],
+    ["往后余生", "马良", "CN", "rock_folk"],
     ["卡路里", "火箭少女101", "CN", "mandopop"],
     ["有一种悲伤", "A-Lin", "TW", "mandopop"],
     ["胡广生", "任素汐", "CN", "rock_folk"]
@@ -574,28 +552,28 @@
     ["芒种", "音阙诗听 / 赵方婧", "CN", "mandopop"],
     ["你的答案", "阿冗", "CN", "mandopop"],
     ["我们都是这样长大的", "郑秀文", "HK", "cantopop"],
-    ["无羁", "肖战 / 王一博", "CN", "mandopop"]
+    ["无羁", "肖战 / 王一博", "CN", "mandopop"],
+    ["热爱105°C的你", "阿肆", "CN", "mandopop"],
+    ["壁上观", "张晓涵", "CN", "mandopop"],
+    ["少年", "梦然", "CN", "mandopop"]
   ],
   "2020": [
     ["Mojito", "周杰伦", "TW", "mandopop"],
     ["刻在我心底的名字", "卢广仲", "TW", "mandopop"],
-    ["少年", "梦然", "CN", "mandopop"],
     ["飞鸟和蝉", "任然", "CN", "mandopop"],
-    ["交换余生", "林俊杰", "TW", "mandopop"],
-    ["达拉崩吧", "周深", "CN", "mandopop"],
+    ["交换余生", "林俊杰", "SG", "mandopop"],
     ["可可托海的牧羊人", "王琪", "CN", "mandopop"],
-    ["世界这么大还是遇见你", "程响", "CN", "mandopop"],
     ["点歌的人", "海来阿木", "CN", "mandopop"],
     ["蒙着嘴说爱我", "姜涛", "HK", "cantopop"],
-    ["天外来物", "薛之谦", "CN", "mandopop"]
+    ["天外来物", "薛之谦", "CN", "mandopop"],
+    ["漠河舞厅", "柳爽", "CN", "rock_folk"],
+    ["早安隆回", "袁树雄", "CN", "mandopop"]
   ],
   "2021": [
     ["孤勇者", "陈奕迅", "HK", "mandopop"],
     ["这世界那么多人", "莫文蔚", "HK", "mandopop"],
     ["星辰大海", "黄霄雲", "CN", "mandopop"],
-    ["漠河舞厅", "柳爽", "CN", "rock_folk"],
     ["错位时空", "艾辰", "CN", "mandopop"],
-    ["热爱105°C的你", "阿肆", "CN", "mandopop"],
     ["好不容易", "告五人", "TW", "rock_folk"],
     ["阁爱你一摆", "茄子蛋", "TW", "hokkien"],
     ["记忆棉", "MC 张天赋", "HK", "cantopop"],
@@ -603,7 +581,9 @@
     ["如愿", "王菲", "HK", "mandopop"],
     ["若梦", "周深", "CN", "mandopop"],
     ["无名的人", "毛不易", "CN", "mandopop"],
-    ["不遗憾", "李荣浩", "CN", "mandopop"]
+    ["不遗憾", "李荣浩", "CN", "mandopop"],
+    ["苹果香", "狼戈", "CN", "rock_folk"],
+    ["从前说", "小阿七", "CN", "mandopop"]
   ],
   "2022": [
     ["最伟大的作品", "周杰伦", "TW", "mandopop"],
@@ -612,24 +592,22 @@
     ["给你一瓶魔法药水", "告五人", "TW", "rock_folk"],
     ["花开忘忧", "周深", "CN", "mandopop"],
     ["老派约会之必要", "MC 张天赋", "HK", "cantopop"],
-    ["早安隆回", "袁树雄", "CN", "mandopop"],
     ["可能", "程响", "CN", "mandopop"],
-    ["从前说", "小阿七", "CN", "mandopop"],
-    ["篇章", "张韶涵 / 王赫野", "TW", "mandopop"]
+    ["篇章", "张韶涵 / 王赫野", "TW", "mandopop"],
+    ["乌梅子酱", "李荣浩", "CN", "mandopop"]
   ],
   "2023": [
     ["罗刹海市", "刀郎", "CN", "rock_folk"],
     ["向云端", "小霞 / 海洋Bo", "CN", "mandopop"],
-    ["乌梅子酱", "李荣浩", "CN", "mandopop"],
-    ["愿与愁", "林俊杰", "TW", "mandopop"],
+    ["愿与愁", "林俊杰", "SG", "mandopop"],
     ["笼", "张碧晨", "CN", "mandopop"],
     ["我会等", "承桓", "CN", "mandopop"],
     ["我记得", "赵雷", "CN", "rock_folk"],
-    ["如果爱忘了", "汪苏泷 / 单依纯", "CN", "mandopop"],
     ["隐形游乐场", "张敬轩", "HK", "cantopop"],
     ["世一", "MC 张天赋", "HK", "cantopop"],
     ["去有风的地方", "郁可唯", "CN", "mandopop"],
-    ["想你时风起", "单依纯", "CN", "mandopop"]
+    ["想你时风起", "单依纯", "CN", "mandopop"],
+    ["太阳与地球", "黄俊荣 Amsden", "SG", "mandopop"]
   ],
   "2024": [
     ["小美满", "周深", "CN", "mandopop"],
@@ -639,14 +617,12 @@
     ["普渡众生", "林家谦", "HK", "cantopop"],
     ["好得太过份", "姜涛", "HK", "cantopop"],
     ["若月亮没来", "王宇宙Leto / 乔浚丞", "CN", "mandopop"],
-    ["苹果香", "狼戈", "CN", "rock_folk"],
-    ["壁上观", "张晓涵", "CN", "mandopop"],
-    ["这样很好", "陈奕迅", "HK", "mandopop"]
+    ["这样很好", "陈奕迅", "HK", "mandopop"],
+    ["跳楼机", "LBI利比", "CN", "mandopop"],
+    ["大展鸿图", "揽佬SKAI ISYOURGOD", "CN", "cantopop"]
   ],
   "2025": [
     ["世界赠予我的", "王菲", "HK", "mandopop"],
-    ["跳楼机", "LBI利比", "CN", "mandopop"],
-    ["大展鸿图", "揽佬SKAI ISYOURGOD", "CN", "cantopop"],
     ["珠玉", "单依纯", "CN", "mandopop"],
     ["像晴天像雨天", "汪苏泷", "CN", "mandopop"],
     ["On a SunnyDay", "姜涛", "HK", "cantopop"],
@@ -659,12 +635,11 @@
     ["那天下雨了", "周杰伦", "TW", "mandopop"],
     ["玻璃", "汤令山 Gareth.T", "HK", "cantopop"],
     ["吉量", "周深", "CN", "mandopop"],
-    ["我对缘分小心翼翼", "林俊杰", "TW", "mandopop"],
+    ["我对缘分小心翼翼", "林俊杰", "SG", "mandopop"],
     ["大江南", "刀郎", "CN", "rock_folk"],
     ["让你知道", "汪苏泷 / G.E.M. 邓紫棋", "CN", "mandopop"],
     ["人间共鸣", "李健", "CN", "mandopop"],
     ["最难得", "单依纯", "CN", "mandopop"],
-    ["冰箱没有鸡蛋", "马嘉祺", "CN", "mandopop"],
-    ["太阳与地球", "卢广仲", "TW", "mandopop"]
+    ["冰箱没有鸡蛋", "马嘉祺", "CN", "mandopop"]
   ]
 }
