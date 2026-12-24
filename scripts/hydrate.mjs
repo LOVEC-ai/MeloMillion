@@ -2,62 +2,33 @@ import fs from "fs";
 import path from "path";
 import OpenCC from "opencc-js";
 
-const rawToTc = OpenCC.Converter({ from: "cn", to: "tw" });
-const rawToSc = OpenCC.Converter({ from: "t", to: "cn" });
+const CONFIG_PATH = path.join("data", "config.json");
+const OVERRIDES_PATH = path.join("data", "overrides.json");
 
-const TC_NAME_FIXES = [
-  ["餘安安", "余安安"],
-  ["餘文樂", "余文樂"],
-  ["餘少群", "余少群"],
-  ["餘慕蓮", "余慕蓮"],
-  ["餘家倫", "余家倫"],
-  ["餘天", "余天"],
-  ["瀋海蓉", "沈海蓉"],
-  ["瀋騰", "沈騰"],
-  ["瀋殿霞", "沈殿霞"],
-  ["瀋傲君", "沈傲君"]
-];
-
-const CHAR_EQUIV = {
-  "妳": "你",
-  "姊": "姐",
-  "孃": "娘",
-  "淒": "凄",
-  "訣": "决",
-  "诀": "决",
-  "著": "着",
-  "峯": "峰",
-  "臺": "台",
-  "裏": "里",
-  "羣": "群",
-  "祕": "秘",
-  "鬆": "松",
-  "捨": "舍"
-};
-
-function toTc(str = "") {
-  let out = rawToTc(String(str));
-  for (const [wrong, right] of TC_NAME_FIXES) {
-    if (out.includes(wrong)) out = out.replaceAll(wrong, right);
-  }
-  return out;
+if (!fs.existsSync(CONFIG_PATH)) {
+  throw new Error(`Missing required config file: ${CONFIG_PATH}`);
 }
 
+const CONFIG = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
+const OVERRIDES = fs.existsSync(OVERRIDES_PATH)
+  ? JSON.parse(fs.readFileSync(OVERRIDES_PATH, "utf8"))
+  : {};
+
+const CATEGORIES = CONFIG.categories;
+const ID_PREFIX = CONFIG.idPrefix;
+const TMDB_BASE = CONFIG.tmdb.apiBase;
+const TMDB_IMG_BASE = CONFIG.tmdb.imageBase;
+const TMDB_LANG = CONFIG.tmdb.language;
 const TMDB_KEY = (process.env.TMDB_API_KEY || process.env.TMDB_KEY || "").trim();
-const TMDB_BASE = "https://api.themoviedb.org/3";
-const CATEGORIES = ["movie", "tv", "animation", "music"];
-const ID_PREFIX = {
-  movie: "f",
-  tv: "t",
-  animation: "a",
-  music: "m"
-};
 
-const BAD_VERSION_RE =
-  /\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one|tre lune mmxix)\b|演唱[會会]|現場|现场|巡演|巡迴|巡回|音乐节|音樂節|跨年|春晚|我是歌手|歌手·|歌手\s*\d|歌手当打|歌手當打|聲生不息|声生不息|蒙面唱將|蒙面唱将|蒙面歌王|中國好聲音|中国好声音|時光音樂會|时光音乐会|天賜的聲音|天赐的声音|嗨[,，、\s]*唱[起起來来]|鮮聽版|鲜听版|混音|深情搖滾版|深情摇滚版|重燃愛戀|重燃爱恋|電影版|电影版|伴奏|純音樂|纯音乐|卡拉ok|翻唱|重唱|改編|改编|串烧|串燒|组曲|組曲|致敬|音樂會|音乐会/i;
+const BAD_VERSION_RE = new RegExp(CONFIG.badVersionPatterns.join("|"), "i");
+const COMPILATION_RE = new RegExp(CONFIG.compilationPatterns.join("|"), "i");
+const CHINESE_LANGS = new Set(CONFIG.chineseLanguages);
+const CHINESE_REGIONS = new Set(CONFIG.chineseRegions);
+const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels);
 
-const COMPILATION_RE =
-  /精選|精选|greatest hits|best of|essential|collection|anthology|compilation|discography|全集|珍藏|真經典|真经典|極品音色|极品音色|金曲|老歌|回憶|回忆|寶麗金.*系列|宝丽金.*系列|復黑王|复黑王|101|合輯|合辑|群星|various artists|紀念[輯集]?|纪念[辑集]?|典藏|世紀|世纪|經典|经典|super hits|gold|ultimate|renext|妹力四射/i;
+const rawToTc = OpenCC.Converter({ from: "cn", to: "tw" });
+const rawToSc = OpenCC.Converter({ from: "t", to: "cn" });
 
 const args = process.argv.slice(2);
 const RETRY_MISSING =
@@ -68,30 +39,17 @@ const ONLY_CATEGORY = (
   ""
 ).trim();
 
-const MANUAL_OVERRIDES = {
-  "movie:2003:黑狗来了": { altQuery: "黑狗來了", altYear: 2004, tmdbType: "movie" },
-  "tv:1995:壹号皇庭IV": { altQuery: "壹號皇庭", altYear: 1992, tmdbType: "tv" },
-  "tv:2024:庆余年第二季": { altQuery: "庆余年", altYear: 2019, tmdbType: "tv" },
-  "animation:2019:重甲机神：神降临": { altQuery: "重甲機神：神降臨", altYear: 2019, tmdbType: "movie" },
-  "tv:1999:刑事侦缉档案IV": {
-    tmdbId: 210560,
-    tmdbType: "tv",
-    useBackdrop: true,
-    fallbackPoster: "https://image.tmdb.org/t/p/w500/5kqr3YsvW7brWtkj29BtMbPXzNs.jpg"
-  },
-  "tv:1981:长白山上": { altQuery: "長白山上", altYear: 1970, tmdbType: "tv" },
-  "animation:1980:好小子-红叶少棒": { altQuery: "紅葉少棒", altYear: 1980, tmdbType: "movie" },
-  "animation:1983:乌龙院": { altQuery: "烏龍院", altYear: 1984, tmdbType: "movie" },
-  "animation:1991:十万个为什么": { altQuery: "十萬個為什麼", tmdbType: "tv" },
-  "animation:1997:牙刷家族": { altQuery: "The Toothbrush Family", altYear: 1999, tmdbType: "tv" },
-  "animation:2000:新蓝皮鼠和大脸猫": { altQuery: "蓝皮鼠和大脸猫", altYear: 1994, tmdbType: "tv" },
-  "animation:2007:福娃奥运漫游记": { altQuery: "The Olympic Adventures of Fuwa", altYear: 2007, tmdbType: "tv" },
-  "animation:2013:开心超人大电影": { altQuery: "开心超人", altYear: 2013, tmdbType: "movie" }
-};
-
 let rateLimitHits = 0;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function toTc(str = "") {
+  let out = rawToTc(String(str));
+  for (const [wrong, right] of CONFIG.tcNameFixes || []) {
+    if (out.includes(wrong)) out = out.replaceAll(wrong, right);
+  }
+  return out;
+}
 
 function maskSecret(url = "") {
   return String(url).replace(/api_key=[^&]+/gi, "api_key=***");
@@ -99,7 +57,7 @@ function maskSecret(url = "") {
 
 function normalizeText(str = "") {
   let s = rawToSc(String(str)).toLowerCase();
-  for (const [a, b] of Object.entries(CHAR_EQUIV)) {
+  for (const [a, b] of Object.entries(CONFIG.charEquiv || {})) {
     if (s.includes(a)) s = s.replaceAll(a, b);
   }
   return s
@@ -111,16 +69,26 @@ function previewKey(url = "") {
   return String(url || "").trim().split("?")[0];
 }
 
+function isAllowedHttpsUrl(urlStr, allowedHosts) {
+  try {
+    const u = new URL(String(urlStr).trim());
+    if (u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    return allowedHosts.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
 function isBadVersion(title = "", album = "") {
   return BAD_VERSION_RE.test(`${title} ${album}`);
 }
 
 function isChineseOrigin(item) {
-  const langs = ["zh", "cn", "yue", "bo"];
-  if (langs.includes(item.original_language)) return true;
+  if (CHINESE_LANGS.has(item.original_language)) return true;
   if (
     Array.isArray(item.origin_country) &&
-    item.origin_country.some((c) => ["CN", "HK", "TW", "MO"].includes(c))
+    item.origin_country.some((c) => CHINESE_REGIONS.has(c))
   ) {
     return true;
   }
@@ -145,7 +113,7 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Hydrator/2.4" }
+        headers: { "User-Agent": "MeloMillion-Hydrator/3.0" }
       });
 
       if (res.status === 401) {
@@ -204,7 +172,7 @@ async function verifyTmdbKey() {
 async function fetchTmdbById(type, id) {
   if (!TMDB_KEY || !id) return null;
   const { data } = await fetchJsonWithRetry(
-    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=zh-CN`
+    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${TMDB_LANG}`
   );
   if (!data || !data.id) return null;
   return { ...data, mediaType: type };
@@ -213,7 +181,7 @@ async function fetchTmdbById(type, id) {
 async function searchTmdbEndpoint(type, query, year, strictYear = true, targetTitles = []) {
   if (!TMDB_KEY || !query) return null;
   const url =
-    `${TMDB_BASE}/search/${type}?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=zh-CN` +
+    `${TMDB_BASE}/search/${type}?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=${TMDB_LANG}` +
     (strictYear && year
       ? `&${type === "movie" ? "primary_release_year" : "first_air_date_year"}=${year}`
       : "");
@@ -314,7 +282,7 @@ function buildFallbackQueries(sc, tc) {
 }
 
 async function searchTmdbMedia(category, sc, year, tc) {
-  const override = MANUAL_OVERRIDES[`${category}:${year}:${sc}`];
+  const override = OVERRIDES[`${category}:${year}:${sc}`];
   if (override?.tmdbId) {
     return await fetchTmdbById(
       override.tmdbType || (category === "tv" ? "tv" : "movie"),
@@ -360,10 +328,10 @@ async function searchTmdbMedia(category, sc, year, tc) {
   return null;
 }
 
-async function fetchTmdbDetails(type, id, lang = "zh-CN") {
+async function fetchTmdbDetails(type, id) {
   if (!TMDB_KEY || !id) return null;
   const { data } = await fetchJsonWithRetry(
-    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${lang}`
+    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${TMDB_LANG}`
   );
   return data;
 }
@@ -379,7 +347,12 @@ async function fetchTmdbTrailer(type, id) {
   return yt ? yt.key : null;
 }
 
-function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPreviewUrls) {
+function isVariousArtist(rawCreator = "") {
+  const norm = normalizeText(rawCreator);
+  return [...VARIOUS_LABELS].some((lbl) => norm.includes(normalizeText(lbl)));
+}
+
+function scoreItunesTrack(result, normTitles, normArtists, isVarious, year, country, usedPreviewUrls) {
   const rawTrack = result.trackName || "";
   const rawAlbum = result.collectionName || "";
   const rawArtist = result.artistName || "";
@@ -389,7 +362,6 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
 
   if (isBadVersion(rawTrack, rawAlbum)) return -1;
 
-  // Reject year-tagged remake singles like "2019" when catalog year is much older
   const yearTag = /(19\d{2}|20\d{2})/.exec(rawTrack)?.[1];
   if (yearTag && year && Math.abs(Number(yearTag) - Number(year)) >= 5) {
     return -1;
@@ -409,12 +381,11 @@ function scoreItunesTrack(result, normTitles, normArtists, year, country, usedPr
   else if (partialTitle) score += 45;
   else return -1;
 
-  const hasArtistList = normArtists.length > 0 && !normArtists.includes("群星");
+  const hasArtistList = normArtists.length > 0 && !isVarious;
   const artistMatch =
     hasArtistList &&
     normArtists.some((ac) => ac && (aName === ac || aName.includes(ac) || ac.includes(aName)));
 
-  // Reject wrong CJK cover singers cleanly
   const returnedHasCjk = /[\u4e00-\u9fff]/.test(rawArtist);
   if (hasArtistList && !artistMatch && returnedHasCjk) {
     return -1;
@@ -456,6 +427,7 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPre
   const artistTcParts = splitArtists(creatorTc);
   const primaryArtist = artistParts[0] || "";
   const primaryArtistTc = artistTcParts[0] || toTc(primaryArtist);
+  const various = isVariousArtist(creator);
 
   const searchTerms = [
     `${sc} ${primaryArtist}`.trim(),
@@ -476,7 +448,10 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPre
     )
   ];
 
-  const countries = region === "HK" ? ["HK", "TW", "US"] : ["TW", "HK", "US"];
+  const countries =
+    region === "HK" ? CONFIG.music.hkFirstStores : CONFIG.music.stores;
+  const limit = CONFIG.music.searchLimit;
+  const minScore = CONFIG.music.minScore;
 
   for (const country of countries) {
     const countryTerms =
@@ -485,7 +460,7 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPre
         : searchTerms;
 
     for (const term of [...new Set(countryTerms)]) {
-      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=25&country=${country}`;
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=${limit}&country=${country}`;
       const { data, rateLimited } = await fetchJsonWithRetry(url, {
         retries: 3,
         baseDelay: 4000
@@ -496,9 +471,9 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPre
       const ranked = data.results
         .map((r) => ({
           r,
-          score: scoreItunesTrack(r, normTitles, normArtists, year, country, usedPreviewUrls)
+          score: scoreItunesTrack(r, normTitles, normArtists, various, year, country, usedPreviewUrls)
         }))
-        .filter((x) => x.score >= 95)
+        .filter((x) => x.score >= minScore)
         .sort((a, b) => b.score - a.score);
 
       const best = ranked[0]?.r;
@@ -541,7 +516,7 @@ async function fetchDeezerTrack(sc, tc, creator, creatorTc, usedPreviewUrls = ne
   ];
 
   for (const q of [...new Set(queries)]) {
-    const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=10`;
+    const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=${CONFIG.music.deezerLimit}`;
     const { data } = await fetchJsonWithRetry(url, { retries: 2, baseDelay: 1500 });
     const list = data?.data || [];
     if (!list.length) continue;
@@ -657,7 +632,7 @@ async function processCategory(category, missingReport) {
       }
     }
     if (duplicatePreviewKeys.size > 0) {
-      console.log(`Detected ${duplicatePreviewKeys.size} duplicate previewUrl group(s); affected songs will be re-fetched.`);
+      console.log(`Detected ${duplicatePreviewKeys.size} duplicate previewUrl group(s); re-fetching.`);
     }
   }
 
@@ -700,7 +675,7 @@ async function processCategory(category, missingReport) {
         existing.previewUrl &&
         duplicatePreviewKeys.has(previewKey(existing.previewUrl));
 
-      const override = MANUAL_OVERRIDES[`${category}:${year}:${parsed.sc}`];
+      const override = OVERRIDES[`${category}:${year}:${parsed.sc}`];
 
       const cacheComplete =
         sameItemAsCache &&
@@ -766,12 +741,8 @@ async function processCategory(category, missingReport) {
             }
           }
         }
-        if (!poster) {
-          missingReport.push(`[${category} ${year}] ${parsed.sc} (missing cover)`);
-        }
-        if (!previewUrl) {
-          missingReport.push(`[${category} ${year}] ${parsed.sc} (missing preview)`);
-        }
+        if (!poster) missingReport.push(`[${category} ${year}] ${parsed.sc} (missing cover)`);
+        if (!previewUrl) missingReport.push(`[${category} ${year}] ${parsed.sc} (missing preview)`);
       } else {
         let hit = null;
         if (override?.tmdbId) {
@@ -802,16 +773,19 @@ async function processCategory(category, missingReport) {
           tmdbId = hit.id;
           const mediaType = hit.mediaType || (category === "tv" ? "tv" : "movie");
           if (hit.poster_path) {
-            poster = `https://image.tmdb.org/t/p/w500${hit.poster_path}`;
-          } else if (override?.fallbackPoster) {
+            poster = `${TMDB_IMG_BASE}${hit.poster_path}`;
+          } else if (
+            override?.fallbackPoster &&
+            isAllowedHttpsUrl(override.fallbackPoster, CONFIG.allowedPosterHosts)
+          ) {
             poster = override.fallbackPoster;
           } else if (override?.useBackdrop && hit.backdrop_path) {
-            poster = `https://image.tmdb.org/t/p/w500${hit.backdrop_path}`;
+            poster = `${TMDB_IMG_BASE}${hit.backdrop_path}`;
           }
           if (hit.overview?.trim()) {
             overview = hit.overview.trim();
           } else {
-            const det = await fetchTmdbDetails(mediaType, hit.id, "zh-CN");
+            const det = await fetchTmdbDetails(mediaType, hit.id);
             if (det?.overview?.trim()) overview = det.overview.trim();
           }
           if (!trailerKey) {
@@ -819,9 +793,7 @@ async function processCategory(category, missingReport) {
           }
         }
 
-        if (!poster) {
-          missingReport.push(`[${category} ${year}] ${parsed.sc} (missing poster)`);
-        }
+        if (!poster) missingReport.push(`[${category} ${year}] ${parsed.sc} (missing poster)`);
       }
 
       const nextItem = {
@@ -842,7 +814,7 @@ async function processCategory(category, missingReport) {
       if (parsed.genre) nextItem.genre = parsed.genre;
 
       outData[year].push(nextItem);
-      await sleep(category === "music" ? 900 : 120);
+      await sleep(category === "music" ? CONFIG.music.delayMs : CONFIG.tmdb.delayMs);
     }
   }
 
@@ -856,7 +828,7 @@ async function main() {
   }
 
   const targets = ONLY_CATEGORY ? [ONLY_CATEGORY] : CATEGORIES;
-  const needsTmdb = targets.some((c) => ["movie", "tv", "animation"].includes(c));
+  const needsTmdb = targets.some((c) => c !== "music");
   if (needsTmdb) {
     await verifyTmdbKey();
   }
