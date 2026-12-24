@@ -1,62 +1,111 @@
 import fs from "fs";
 import path from "path";
 
-const CATEGORIES = ["movie", "tv", "animation", "music"];
-const ID_PREFIX = {
-  movie: "f",
-  tv: "t",
-  animation: "a",
-  music: "m"
-};
-
 let hasError = false;
 
 function fail(msg) {
-  console.error(`❌ ${msg}`);
+  console.error(`FAIL: ${msg}`);
   hasError = true;
 }
 
 function warn(msg) {
-  console.warn(`⚠️ ${msg}`);
+  console.warn(`WARN: ${msg}`);
 }
 
-console.log("=== 1. 检查 index.html 与前端文件 ===");
+function isAllowedHttpsUrl(urlStr, allowedHosts) {
+  try {
+    const u = new URL(String(urlStr).trim());
+    if (u.protocol !== "https:") return false;
+    const host = u.hostname.toLowerCase();
+    return allowedHosts.some((d) => host === d || host.endsWith(`.${d}`));
+  } catch {
+    return false;
+  }
+}
+
+console.log("=== 1. Verify data/config.json & data/overrides.json ===");
+const configPath = path.join("data", "config.json");
+const overridesPath = path.join("data", "overrides.json");
+let CONFIG = null;
+
+if (!fs.existsSync(configPath)) {
+  fail(`Missing ${configPath}`);
+} else {
+  try {
+    CONFIG = JSON.parse(fs.readFileSync(configPath, "utf8"));
+    for (const key of [
+      "categories",
+      "idPrefix",
+      "allowedRegions",
+      "allowedAudioHosts",
+      "allowedPosterHosts",
+      "badVersionPatterns",
+      "compilationPatterns"
+    ]) {
+      if (!CONFIG[key]) fail(`${configPath} is missing required key: ${key}`);
+    }
+    console.log("OK: data/config.json loaded and valid.");
+  } catch (err) {
+    fail(`${configPath} JSON parse failed: ${err.message}`);
+  }
+}
+
+if (!CONFIG) {
+  process.exit(1);
+}
+
+if (!fs.existsSync(overridesPath)) {
+  warn(`Missing ${overridesPath} (optional).`);
+} else {
+  try {
+    const overrides = JSON.parse(fs.readFileSync(overridesPath, "utf8"));
+    if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
+      fail(`${overridesPath} must be a JSON object.`);
+    } else {
+      for (const [k, v] of Object.entries(overrides)) {
+        if (v?.fallbackPoster && !isAllowedHttpsUrl(v.fallbackPoster, CONFIG.allowedPosterHosts)) {
+          fail(`${overridesPath} entry "${k}" has disallowed fallbackPoster URL.`);
+        }
+      }
+      console.log(`OK: data/overrides.json valid (${Object.keys(overrides).length} entries).`);
+    }
+  } catch (err) {
+    fail(`${overridesPath} JSON parse failed: ${err.message}`);
+  }
+}
+
+const CATEGORIES = CONFIG.categories;
+const ID_PREFIX = CONFIG.idPrefix;
+const ALLOWED_REGIONS = new Set(CONFIG.allowedRegions);
+
+console.log("\n=== 2. Verify index.html & app.js ===");
 if (!fs.existsSync("index.html")) {
-  fail("缺少 index.html");
+  fail("Missing index.html");
 } else {
   const html = fs.readFileSync("index.html", "utf8");
   const cspCount = (html.match(/http-equiv=["']Content-Security-Policy["']/gi) || []).length;
-  if (cspCount !== 1) {
-    fail(`index.html 存在 ${cspCount} 个 CSP 标签（应恰好为 1 个）`);
-  } else {
-    console.log("✅ CSP 标签唯一");
-  }
+  if (cspCount !== 1) fail(`index.html has ${cspCount} CSP tags (expected 1).`);
+  else console.log("OK: Unique CSP tag.");
 
   const ogTitleCount = (html.match(/property=["']og:title["']/gi) || []).length;
-  if (ogTitleCount !== 1) {
-    fail(`index.html 存在 ${ogTitleCount} 个 og:title 标签（应恰好为 1 个）`);
-  } else {
-    console.log("✅ og:title 标签唯一");
-  }
+  if (ogTitleCount !== 1) fail(`index.html has ${ogTitleCount} og:title tags (expected 1).`);
+  else console.log("OK: Unique og:title tag.");
 
   if (html.includes("og-cover.jpg") && !fs.existsSync("og-cover.jpg")) {
-    warn("index.html 引用了 og-cover.jpg，但仓库根目录缺少该文件（分享卡片可能 404）");
+    warn("index.html references og-cover.jpg, but the file is missing at repo root.");
   }
 }
 
-if (!fs.existsSync("app.js")) {
-  fail("缺少 app.js");
-} else {
-  console.log("✅ app.js 存在");
-}
+if (!fs.existsSync("app.js")) fail("Missing app.js");
+else console.log("OK: app.js exists.");
 
-console.log("\n=== 2. 检查 data/*.json 数据质量 ===");
-const allIds = new Map(); // id -> category
+console.log("\n=== 3. Verify data/*.json integrity ===");
+const allIds = new Map();
 
 for (const cat of CATEGORIES) {
   const filePath = path.join("data", `${cat}.json`);
   if (!fs.existsSync(filePath)) {
-    fail(`缺少 ${filePath}`);
+    fail(`Missing ${filePath}`);
     continue;
   }
 
@@ -64,25 +113,25 @@ for (const cat of CATEGORIES) {
   try {
     data = JSON.parse(fs.readFileSync(filePath, "utf8"));
   } catch (err) {
-    fail(`${filePath} JSON 解析失败：${err.message}`);
+    fail(`${filePath} JSON parse failed: ${err.message}`);
     continue;
   }
 
   const catIds = new Set();
   const prefix = ID_PREFIX[cat];
+  const prefixChars = Object.values(ID_PREFIX).join("");
   let total = 0;
   let noPoster = 0;
   let noPreview = 0;
-  let badUrl = 0;
+  let badPosterHosts = [];
+  let badRegions = [];
+  let badIdSamples = [];
   let badIdFormat = 0;
-  const badIdSamples = [];
 
   for (const [year, list] of Object.entries(data)) {
-    if (!/^\d{4}$/.test(year)) {
-      warn(`[${cat}] 存在非 4 位年份键：${year}`);
-    }
+    if (!/^\d{4}$/.test(year)) warn(`[${cat}] Non-4-digit year key: ${year}`);
     if (!Array.isArray(list)) {
-      fail(`[${cat}] ${year} 的值不是数组`);
+      fail(`[${cat}] ${year} value is not an array.`);
       continue;
     }
 
@@ -90,147 +139,114 @@ for (const cat of CATEGORIES) {
 
     for (const item of list) {
       total++;
-
       if (!item || !item.id) {
-        fail(`[${cat} ${year}] 存在缺少 id 的条目`);
+        fail(`[${cat} ${year}] Missing id field.`);
         continue;
       }
 
       if (!idPattern.test(item.id)) {
         badIdFormat++;
-        if (badIdSamples.length < 10) badIdSamples.push(`${item.id}(应在 ${year})`);
+        if (badIdSamples.length < 10) badIdSamples.push(`${item.id}(in ${year})`);
       }
 
-      if (catIds.has(item.id)) {
-        fail(`[${cat}] 存在分类内重复 ID：${item.id}`);
-      } else if (allIds.has(item.id)) {
-        fail(`[${cat}] 与 [${allIds.get(item.id)}] 存在跨分类重复 ID：${item.id}`);
-      }
+      if (catIds.has(item.id)) fail(`[${cat}] Duplicate ID within category: ${item.id}`);
+      else if (allIds.has(item.id)) fail(`[${cat}] Cross-category ID collision with [${allIds.get(item.id)}]: ${item.id}`);
       catIds.add(item.id);
       allIds.set(item.id, cat);
 
-      if (!item.sc && !item.tc) {
-        fail(`[${cat} ${year}] ${item.id} 缺少标题 (sc/tc)`);
-      }
-
+      if (!item.sc && !item.tc) fail(`[${cat} ${year}] ${item.id} missing title.`);
       if (item.year && String(item.year) !== String(year)) {
-        warn(`[${cat} ${year}] ${item.id} 的 year 字段 (${item.year}) 与所在年份键不一致`);
+        warn(`[${cat} ${year}] ${item.id} year field (${item.year}) mismatches key.`);
+      }
+      if (item.region && !ALLOWED_REGIONS.has(item.region)) {
+        badRegions.push(`${item.id}:${item.region}`);
       }
 
-      if (!item.poster) {
-        noPoster++;
-      } else if (!/^https?:\/\//i.test(String(item.poster))) {
-        badUrl++;
+      if (!item.poster) noPoster++;
+      else if (!isAllowedHttpsUrl(item.poster, CONFIG.allowedPosterHosts)) {
+        badPosterHosts.push(`${item.id}: ${item.poster}`);
       }
 
-      if (cat === "music" && !item.previewUrl) {
-        noPreview++;
-      }
+      if (cat === "music" && !item.previewUrl) noPreview++;
     }
   }
 
   if (badIdFormat > 0) {
-    fail(
-      `[${cat}] 有 ${badIdFormat} 条 ID 前缀/格式错误（应为 ${prefix}YYYY_N），示例：${badIdSamples.join(", ")}`
-    );
+    fail(`[${cat}] ${badIdFormat} invalid ID(s) (expected ${prefix}YYYY_N): ${badIdSamples.join(", ")}`);
   }
-  if (badUrl > 0) {
-    warn(`[${cat}] 有 ${badUrl} 条 poster 不是有效 http(s) URL`);
+  if (badPosterHosts.length > 0) {
+    fail(`[${cat}] ${badPosterHosts.length} disallowed poster URL(s): ${badPosterHosts.slice(0, 5).join(" | ")}`);
   }
+  if (badRegions.length > 0) {
+    warn(`[${cat}] ${badRegions.length} region value(s) not in config.allowedRegions: ${badRegions.slice(0, 10).join(", ")}`);
+  }
+  if (total === 0) fail(`[${cat}] Empty dataset (0 items).`);
+  else if (noPoster === total) fail(`[${cat}] All ${total} items are missing poster/cover!`);
 
-  if (total === 0) {
-    fail(`[${cat}] 数据为空（0 条）`);
-  } else if (noPoster === total) {
-    fail(`[${cat}] 所有 ${total} 条记录均缺海报/封面！`);
-  }
-
-  const previewInfo = cat === "music" ? ` | 缺试听: ${noPreview}` : "";
-  console.log(`✅ [${cat}] 总计 ${total} 条 | 缺海报: ${noPoster}${previewInfo}`);
+  const previewInfo = cat === "music" ? ` | missing preview: ${noPreview}` : "";
+  console.log(`OK: [${cat}] total=${total} | missing poster=${noPoster}${previewInfo}`);
 }
 
-console.log("\n=== 3. 检查 data/trivia.json ===");
+console.log("\n=== 4. Verify data/trivia.json ===");
 const triviaPath = path.join("data", "trivia.json");
 if (!fs.existsSync(triviaPath)) {
-  warn("缺少 data/trivia.json");
+  warn("Missing data/trivia.json");
 } else {
-  let trivia = null;
   try {
-    trivia = JSON.parse(fs.readFileSync(triviaPath, "utf8"));
-  } catch (err) {
-    fail(`data/trivia.json JSON 解析失败：${err.message}`);
-  }
-
-  if (trivia && typeof trivia === "object") {
-    const entries = Object.entries(trivia);
+    const trivia = JSON.parse(fs.readFileSync(triviaPath, "utf8"));
+    const entries = Object.entries(trivia || {});
+    const prefixRe = new RegExp(`^[${Object.values(ID_PREFIX).join("")}](\\d{4})_`);
     const orphanIds = [];
     const yearMismatch = [];
     const dirtyChars = [];
 
     for (const [id, val] of entries) {
       if (!allIds.has(id)) orphanIds.push(id);
-
       const text = String(val ?? "");
-      if (text.includes("\r") || text.includes("。。")) {
-        dirtyChars.push(id);
-      }
-
-      const idYear = /^[afmt](\d{4})_/.exec(id)?.[1];
+      if (text.includes("\r") || text.includes("。。")) dirtyChars.push(id);
+      const idYear = prefixRe.exec(id)?.[1];
       if (idYear && text.startsWith("收录于")) {
         const m = /(?:发行日期：|（)(\d{4})/.exec(text);
         if (m && Math.abs(Number(m[1]) - Number(idYear)) > 1) {
-          yearMismatch.push(`${id}(文案${m[1]})`);
+          yearMismatch.push(`${id}(${m[1]})`);
         }
       }
     }
 
-    if (orphanIds.length > 0) {
-      warn(
-        `trivia.json 存在 ${orphanIds.length} 个孤立 ID，示例：${orphanIds.slice(0, 15).join(", ")}`
-      );
-    }
-    if (yearMismatch.length > 0) {
-      warn(
-        `trivia.json 存在 ${yearMismatch.length} 条音乐文案年份差 > 1 年，示例：${yearMismatch.slice(0, 15).join(", ")}`
-      );
-    }
-    if (dirtyChars.length > 0) {
-      warn(
-        `trivia.json 存在 ${dirtyChars.length} 条含换行符(\\r)或双句号(。。)，示例：${dirtyChars.slice(0, 15).join(", ")}`
-      );
-    }
-
-    console.log(`✅ trivia.json 共 ${entries.length} 条`);
+    if (orphanIds.length) warn(`trivia.json has ${orphanIds.length} orphan IDs (sample: ${orphanIds.slice(0, 15).join(", ")})`);
+    if (yearMismatch.length) warn(`trivia.json has ${yearMismatch.length} music year mismatches (sample: ${yearMismatch.slice(0, 15).join(", ")})`);
+    if (dirtyChars.length) warn(`trivia.json has ${dirtyChars.length} entries with \\r or double periods.`);
+    console.log(`OK: trivia.json entries=${entries.length}`);
+  } catch (err) {
+    fail(`data/trivia.json JSON parse failed: ${err.message}`);
   }
 }
 
-console.log("\n=== 4. 检查脚本与工作流配置 ===");
+console.log("\n=== 5. Verify scripts & workflow config ===");
 const hydrateScript = path.join("scripts", "hydrate.mjs");
 const hydrateYml = path.join(".github", "workflows", "hydrate.yml");
 
-if (!fs.existsSync(hydrateScript)) {
-  fail(`缺少 ${hydrateScript}`);
-} else {
+if (!fs.existsSync(hydrateScript)) fail(`Missing ${hydrateScript}`);
+else {
   const code = fs.readFileSync(hydrateScript, "utf8");
-  for (const token of ["MANUAL_OVERRIDES", "ID_PREFIX", "verifyTmdbKey"]) {
-    if (!code.includes(token)) warn(`${hydrateScript} 缺少预期的关键字：${token}`);
+  for (const token of ["config.json", "overrides.json", "verifyTmdbKey"]) {
+    if (!code.includes(token)) warn(`${hydrateScript} missing expected reference: ${token}`);
   }
 }
 
-if (!fs.existsSync(hydrateYml)) {
-  fail(`缺少 ${hydrateYml}`);
-} else {
+if (!fs.existsSync(hydrateYml)) fail(`Missing ${hydrateYml}`);
+else {
   const yml = fs.readFileSync(hydrateYml, "utf8");
-  if (!yml.includes("retry_missing")) warn(`${hydrateYml} 缺少 retry_missing 输入参数`);
-  if (!yml.includes("TMDB_API_KEY")) warn(`${hydrateYml} 未引用 TMDB_API_KEY`);
-  if (!yml.includes("verify.mjs")) warn(`${hydrateYml} 提交前未运行 verify.mjs`);
+  if (!yml.includes("retry_missing")) warn(`${hydrateYml} missing retry_missing input.`);
+  if (!yml.includes("TMDB_API_KEY")) warn(`${hydrateYml} missing TMDB_API_KEY.`);
+  if (!yml.includes("verify.mjs")) warn(`${hydrateYml} missing verify.mjs gate.`);
 }
 
-console.log("\n=== 5. Music previewUrl integrity & duplicate check ===");
+console.log("\n=== 6. Music previewUrl integrity & duplicate check ===");
 const musicPath = path.join("data", "music.json");
 if (fs.existsSync(musicPath)) {
   try {
     const musicData = JSON.parse(fs.readFileSync(musicPath, "utf8"));
-    const ALLOWED_AUDIO_HOST = /(^|\.)(apple\.com|mzstatic\.com|dzcdn\.net)$/i;
     const previewMap = new Map();
     const badAudioHosts = [];
 
@@ -239,15 +255,9 @@ if (fs.existsSync(musicPath)) {
       for (const item of list) {
         if (!item?.previewUrl) continue;
         const urlStr = String(item.previewUrl).trim();
-        try {
-          const u = new URL(urlStr);
-          if (u.protocol !== "https:" || !ALLOWED_AUDIO_HOST.test(u.hostname)) {
-            badAudioHosts.push(`${item.id} (${year} ${item.sc || item.tc}): ${u.hostname}`);
-          }
-        } catch {
-          badAudioHosts.push(`${item.id} (${year} ${item.sc || item.tc}): invalid URL`);
+        if (!isAllowedHttpsUrl(urlStr, CONFIG.allowedAudioHosts)) {
+          badAudioHosts.push(`${item.id} (${year} ${item.sc || item.tc}): ${urlStr}`);
         }
-
         const key = urlStr.split("?")[0];
         if (!previewMap.has(key)) previewMap.set(key, []);
         previewMap.get(key).push(`${item.id} (${year} ${item.sc || item.tc})`);
@@ -255,9 +265,9 @@ if (fs.existsSync(musicPath)) {
     }
 
     if (badAudioHosts.length > 0) {
-      fail(`Found ${badAudioHosts.length} unexpected previewUrl host(s):\n  - ${badAudioHosts.join("\n  - ")}`);
+      fail(`Found ${badAudioHosts.length} disallowed previewUrl host(s):\n  - ${badAudioHosts.join("\n  - ")}`);
     } else {
-      console.log("OK: All previewUrls use HTTPS on allowed Apple/Deezer hosts.");
+      console.log("OK: All previewUrls use HTTPS on allowed audio hosts.");
     }
 
     const duplicates = [...previewMap.entries()].filter(([, items]) => items.length > 1);
@@ -275,7 +285,7 @@ if (fs.existsSync(musicPath)) {
 }
 
 if (hasError) {
-  console.error("\n❌ 校验未通过，请先修复上述错误。");
+  console.error("\nFAIL: Verification failed.");
   process.exit(1);
 }
-console.log("\n🎉 校验全部通过！");
+console.log("\nOK: All checks passed.");
