@@ -29,11 +29,8 @@ function maskSecret(url = "") {
 }
 
 function normalizeText(str = "") {
-  let s = toSc(String(str)).toLowerCase();
-  for (const [a, b] of Object.entries(CONFIG.charEquiv || {})) {
-    if (s.includes(a)) s = s.replaceAll(a, b);
-  }
-  return s
+  return toSc(String(str))
+    .toLowerCase()
     .replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
     .trim();
 }
@@ -47,10 +44,11 @@ function cleanTriviaText(str = "") {
 
 function isStaleMusicTrivia(old, itemYear) {
   if (!old) return true;
-  if (old.startsWith("收录于") && (COMPILATION_RE.test(old) || BAD_VERSION_RE.test(old))) {
-    return true;
-  }
   if (old.startsWith("收录于")) {
+    const scOld = toSc(old);
+    if (COMPILATION_RE.test(scOld) || BAD_VERSION_RE.test(scOld)) {
+      return true;
+    }
     const m = /(?:发行日期：|（)(\d{4})/.exec(old);
     if (m && Math.abs(Number(m[1]) - Number(itemYear)) > 1) {
       return true;
@@ -88,7 +86,7 @@ async function fetchJsonWithRetry(url, { retries = 2, baseDelay = 2500 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Trivia/3.0" }
+        headers: { "User-Agent": "MeloMillion-Trivia/3.1" }
       });
 
       if (res.status === 401) {
@@ -128,7 +126,8 @@ async function fetchJsonWithRetry(url, { retries = 2, baseDelay = 2500 } = {}) {
 async function tmdbOverview(item, cat, year) {
   if (!TMDB_KEY) return "";
 
-  const targetTitles = [item.sc, item.tc].map(normalizeText).filter(Boolean);
+  const targetTitle = normalizeText(item.sc || "");
+  const targetTitles = targetTitle ? [targetTitle] : [];
   const types = cat === "tv" ? ["tv"] : cat === "movie" ? ["movie"] : ["movie", "tv"];
 
   if (item.tmdbId) {
@@ -142,7 +141,10 @@ async function tmdbOverview(item, cat, year) {
     }
   }
 
-  const queries = [...new Set([item.sc, item.tc].filter(Boolean))];
+  const sc = (item.sc || "").trim();
+  const tc = toTc(sc);
+  const queries = [...new Set([sc, tc].filter(Boolean))];
+
   for (const strictYear of [true, false]) {
     for (const q of queries) {
       for (const type of types) {
@@ -191,9 +193,9 @@ async function tmdbOverview(item, cat, year) {
 }
 
 async function itunesTrivia(item, year) {
-  const titleSc = (item.sc || item.tc || "").trim();
-  const titleTc = (item.tc || toTc(titleSc)).trim();
-  if (!titleSc && !titleTc) return "";
+  const titleSc = (item.sc || "").trim();
+  const titleTc = toTc(titleSc);
+  if (!titleSc) return "";
 
   const artistParts = (item.creator || "")
     .split(/[/|、&]/)
@@ -203,10 +205,10 @@ async function itunesTrivia(item, year) {
 
   const queries = [
     `${titleSc} ${artist}`.trim(),
-    titleTc && titleTc !== titleSc ? `${titleTc} ${artist}`.trim() : ""
+    titleTc && titleTc !== titleSc ? `${titleTc} ${toTc(artist)}`.trim() : ""
   ].filter(Boolean);
 
-  const normTitles = [...new Set([titleSc, titleTc, toTc(titleSc)].map(normalizeText).filter(Boolean))];
+  const normTitle = normalizeText(titleSc);
   const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
   const countries = item.region === "HK" ? CONFIG.music.hkFirstStores : CONFIG.music.stores;
 
@@ -215,23 +217,22 @@ async function itunesTrivia(item, year) {
     for (const q of [...new Set(queries)]) {
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(q)}&media=music&entity=song&limit=${CONFIG.music.searchLimit}&country=${country}`;
       const j = await fetchJsonWithRetry(url, { retries: 2, baseDelay: 3500 });
-      const pool = (j?.results || []).filter(
-        (x) =>
-          x.collectionName &&
-          !COMPILATION_RE.test(x.collectionName) &&
-          !BAD_VERSION_RE.test(`${x.trackName || ""} ${x.collectionName || ""}`)
-      );
+      const pool = (j?.results || []).filter((x) => {
+        if (!x.collectionName) return false;
+        const scText = toSc(`${x.trackName || ""} ${x.collectionName}`);
+        return !COMPILATION_RE.test(toSc(x.collectionName)) && !BAD_VERSION_RE.test(scText);
+      });
       if (!pool.length) continue;
 
       const ranked = pool
         .map((x) => {
           const tn = normalizeText(x.trackName || "");
           const an = normalizeText(x.artistName || "");
-          if (!tn) return { x, score: -1, diff: 9999 };
+          if (!tn || !normTitle) return { x, score: -1, diff: 9999 };
 
           let score = 0;
-          if (normTitles.some((t) => tn === t)) score += 100;
-          else if (normTitles.some((t) => t.length >= 2 && (tn.includes(t) || t.includes(tn)))) {
+          if (tn === normTitle) score += 100;
+          else if (normTitle.length >= 2 && (tn.includes(normTitle) || normTitle.includes(tn))) {
             score += 45;
           } else {
             return { x, score: -1, diff: 9999 };
@@ -283,7 +284,7 @@ async function main() {
   try {
     const OpenCC = (await import("opencc-js")).default;
     toSc = OpenCC.Converter({ from: "t", to: "cn" });
-    toTc = OpenCC.Converter({ from: "cn", to: "tw" });
+    toTc = OpenCC.Converter({ from: "cn", to: "twp" });
   } catch {
     console.warn("opencc-js not installed; proceeding without Traditional/Simplified conversion.");
   }
