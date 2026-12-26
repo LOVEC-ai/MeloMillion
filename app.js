@@ -1,18 +1,20 @@
 let CONFIG = null;
 let REGIONS = [["all", "全部"]];
 
-const CATS = [
-  { id: "music", sc: "中文歌", icon: "🎵", desc: "盲盒逐首试听揭晓", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
-  { id: "movie", sc: "华语电影", icon: "🎬", desc: "中港澳台院线经典", mark: "影", emojis: ["🎬","🎞️","📽️","🍿","🎭","🏮","🗡️","🌃","🎥","🌟"] },
-  { id: "tv", sc: "华语影视", icon: "📺", desc: "神剧与高分剧集", mark: "剧", emojis: ["📺","🎭","🏯","🔍","💞","📜","✨","🎙️","🏙️","🎬"] },
-  { id: "animation", sc: "华语动画", icon: "🎨", desc: "国漫与港台卡通", mark: "漫", emojis: ["🎨","🐉","🦊","✨","🚀","🐼","🏮","⚡","🖌️","🌟"] }
+const PLAYERS = [
+  { id: "phono", era: "1980", icon: "📯", name: "留声机", spec: "锡箔圆筒 · 手摇驱动 · 高底噪", desc: "按住/拖拽手摇曲柄，针头随刻痕推进，停手即减速" },
+  { id: "radio", era: "1990", icon: "📻", name: "晶体管收音机", spec: "AM 540–1620kHz · 电池调频", desc: "转动调频旋钮或滑动刻度盘，扫过沙沙干扰锁定电台" },
+  { id: "cassette", era: "2000", icon: "📼", name: "便携磁带机", spec: "立体声磁带 · 温暖中频", desc: "弹开磁带仓插入磁带，双卷盘旋转并支持快进倒带" },
+  { id: "cd", era: "2010", icon: "💿", name: "CD 播放器", spec: "16-bit DAC · 5Hz–20kHz · 90dB · 0.004%", desc: "水平托盘载入光盘，VFD 荧光屏与遥控器直选曲" },
+  { id: "dap", era: "2020", icon: "📱", name: "数字音频播放器", spec: "1000+ 首随身 · 零底噪", desc: "旋转圆形 Click Wheel 滚轮咔嗒选歌，中心键播放" }
 ];
 
-const THEMES = {
-  a: { label:"留声档案", short:"留声", en:"VINYL ARCHIVE", dot:"#d9482b", tag:"四十七载华语声影 · 十选其一，入柜封存", hint:"点左上角试听或看预告，点封面选中后点击底部「留下这一年」。", confirm:"留下这一年", result:"你的年度档案", champ:"🏆", vs:"针锋相对 · 点谁谁留" },
-  b: { label:"霓虹夜赛", short:"霓虹", en:"NEON ARENA", dot:"#25e8ff", tag:"1980–2026 华语经典生存淘汰赛 · 强者留名", hint:"试听、锁定、晋级——选出这一年的唯一幸存者。", confirm:"锁定独苗", result:"幸存者名单", champ:"👑", vs:"VS · 点击你想留下的那一个" },
-  c: { label:"水墨年鉴", short:"水墨", en:"INK ALMANAC", dot:"#bf2c26", tag:"岁序更替，十选留一 · 钤印为定，以作年鉴", hint:"一年十选，择一而留。点选册页，下方钤印为定。", confirm:"钤印 · 留", result:"你的岁选长卷", champ:"🏮", vs:"对 · 二者择一，落子无悔" }
-};
+const CATS = [
+  { id: "music", sc: "中文歌", icon: "🎵", desc: "真实试听与年代音质模拟", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
+  { id: "movie", sc: "华语电影", icon: "🎬", desc: "中港澳台院线经典", emojis: ["🎬","🎞️","📽️","🍿","🎭","🏮","🗡️","🌃","🎥","🌟"] },
+  { id: "tv", sc: "华语影视", icon: "📺", desc: "神剧与高分剧集", emojis: ["📺","🎭","🏯","🔍","💞","📜","✨","🎙️","🏙️","🎬"] },
+  { id: "animation", sc: "华语动画", icon: "🎨", desc: "国漫与港台卡通", emojis: ["🎨","🐉","🦊","✨","🚀","🐼","🏮","⚡","🖌️","🌟"] }
+];
 
 const GENRES_BY_CAT = {
   music: [["all","全部"],["mandopop","国语"],["cantopop","粤语"],["hokkien","闽南/方言"],["rock_folk","摇滚/民谣"]],
@@ -20,30 +22,25 @@ const GENRES_BY_CAT = {
   tv: [["all","全部"],["costume","古装/武侠"],["modern","都市/偶像"],["crime","悬疑/罪案"],["family","家庭/喜剧"]],
   animation: [["all","全部"],["ani_movie","动画电影"],["ani_series","动画剧集"]]
 };
+
 const ERAS = [
-  ["all", "全47年 (1980–2026)", "完整编年史朝圣", 1980, 2026],
-  ["8090", "80·90怀旧 (1980–1999)", "港台黄金期与摇滚初啼", 1980, 1999],
-  ["0015", "千禧黄金 (2000–2015)", "华语乐坛神仙打架", 2000, 2015],
-  ["1626", "近十年热榜 (2016–2026)", "爆款热歌大片与国漫", 2016, 2026]
+  ["all", "全47年 (1980–2026)", "完整经历五代播放器演变", 1980, 2026],
+  ["8090", "80·90年代 (1980–1999)", "留声机与晶体管收音机", 1980, 1999],
+  ["0015", "千禧黄金 (2000–2015)", "便携磁带机与 CD 时代", 2000, 2015],
+  ["1626", "近十年 (2016–2026)", "CD 末期与数字随身听", 2016, 2026]
 ];
-const BRAND = ["只","能","留","一"];
 
 const $ = id => document.getElementById(id);
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } }
-function escHtml(s) {
-  return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
-}
-function dataQuerySuffix() {
-  return CONFIG?.dataVersion != null ? `?v=${encodeURIComponent(String(CONFIG.dataVersion))}` : "";
-}
-function regionLabel(code) {
-  return CONFIG?.regionLabels?.[code] || code || "";
-}
-function buildRegionsList() {
-  const labels = CONFIG?.regionLabels;
-  if (!labels) return;
-  REGIONS = Object.entries(labels);
-}
+function escHtml(s) { return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m])); }
+function dataQuerySuffix() { return CONFIG?.dataVersion != null ? `?v=${encodeURIComponent(String(CONFIG.dataVersion))}` : ""; }
+function regionLabel(code) { return CONFIG?.regionLabels?.[code] || code || ""; }
+function buildRegionsList() { if (CONFIG?.regionLabels) REGIONS = Object.entries(CONFIG.regionLabels); }
+function hash(s) { let h = 0; for (const c of (s || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
+function openModal(h) { $("mbody").innerHTML = h; $("modal").hidden = false; }
+function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
 
 let voterId = ls("so_voter");
 if (!voterId || voterId.length < 8) {
@@ -51,7 +48,9 @@ if (!voterId || voterId.length < 8) {
   ls("so_voter", voterId);
 }
 
-let design = ls("so_design") || "a"; if (!THEMES[design]) design = "a";
+let playerPref = ls("so_player") || "auto";
+if (playerPref !== "auto" && !PLAYERS.some(p => p.id === playerPref)) playerPref = "auto";
+let activePlayer = "phono";
 let uiLang = ls("so_lang") || "cn", conv = null, convToCn = null;
 let muted = ls("so_mute") === "1";
 let curCat = ls("so_cat") || "music"; if (!CATS.some(c => c.id === curCat)) curCat = "music";
@@ -59,13 +58,179 @@ let fGenre = ls("so_genre") || "all";
 let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "all";
 
 let CATALOGS = Object.create(null), ITEMS_BY_ID = Object.create(null), TRIVIA = Object.create(null);
-let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
-let seqActive = false, seqIdx = 0, seqSkipTimer = null;
+let ROUNDS = [], S = null, sel = null, pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
+let revealedAll = false;
 let votesMap = Object.create(null), rankCache = Object.create(null), dmChampion = null, curRankTab = "save", dmTotal = 0;
-let FRIEND_BATTLE = null;
-let au = new Audio(), playingEl = null, _sb = null;
+let FRIEND_BATTLE = null, _sb = null, _drawWizRef = null, showRailHint = null;
+let au = new Audio();
 au.muted = muted;
+au.preservesPitch = false;
 
+/* Hardware simulation state */
+let phonoRpm = 0, phonoAngle = 0, phonoAutoWind = true, phonoHoldWind = false, phonoLastTickAngle = 0, phonoRaf = null;
+let radioOn = true, radioFreq = 540, radioTuneQ = 1, radioKnobAngle = 0;
+let cassOpen = false, cassLoaded = true, cassMode = "stop", flutterTimer = null;
+let cdOpen = false, cdLoaded = true, cdReading = false, cdTimer = null;
+let dapMenuMode = false, dapWheelAngle = 0, dapStepAccum = 0, dapHighlight = 0;
+let playReqToken = 0, playRenderToken = 0;
+
+function playerForYear(y) {
+  if (playerPref !== "auto") return playerPref;
+  const n = Number(y) || 1980;
+  if (n < 1990) return "phono";
+  if (n < 2000) return "radio";
+  if (n < 2010) return "cassette";
+  if (n < 2020) return "cd";
+  return "dap";
+}
+
+/* OpenCC pure automatic Simplified <-> Traditional conversion */
+function L(s) {
+  if (!s) return "";
+  if (uiLang !== "tw" || !window.OpenCC) return s;
+  try { conv = conv || OpenCC.Converter({ from: "cn", to: "twp" }); return conv(s); } catch { return s; }
+}
+function toCn(s) {
+  if (!s) return "";
+  if (!window.OpenCC) return s;
+  try { convToCn = convToCn || OpenCC.Converter({ from: "t", to: "cn" }); return convToCn(s); } catch { return s; }
+}
+function cnYear(y) {
+  const d = L("〇壹贰叁肆伍陆柒捌玖");
+  return /^\d{4}$/.test(y) ? y.replace(/\d/g, ch => d[ch]) : L("经典");
+}
+function normalizeMatchText(str) {
+  return toCn(String(str || "")).toLowerCase().replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "");
+}
+function isVariousArtist(artist) {
+  const norm = normalizeMatchText(artist);
+  return (CONFIG?.variousArtistLabels || []).some(lbl => norm.includes(normalizeMatchText(lbl)));
+}
+function itemTitle(it) {
+  if (!it) return "";
+  const base = (it.sc || "").trim() || toCn((it.tc || "").trim());
+  return uiLang === "tw" ? L(base) : base;
+}
+function itemCreator(it) {
+  if (!it) return "";
+  const base = (it.creator || "").trim() || toCn((it.creatorTc || "").trim());
+  if (!base) return "";
+  const parts = base.split(/\s*\/\s*/);
+  const dedup = parts.length === 2 && toCn(parts[0]) === toCn(parts[1]) ? parts[0] : base;
+  return uiLang === "tw" ? L(dedup) : dedup;
+}
+function fmtTime(sec) {
+  if (!Number.isFinite(sec) || sec < 0) return "0:00";
+  const m = Math.floor(sec / 60), s = Math.floor(sec % 60);
+  return `${m}:${String(s).padStart(2, "0")}`;
+}
+
+/* ============================================================
+   Web Audio Era Acoustic Engine (CORS-safe noise/foley synthesis)
+   ============================================================ */
+let _actx = null, _noiseNode = null, _noiseFilter = null, _noiseGain = null, _noiseType = "";
+function ensureCtx() {
+  if (muted) return null;
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    if (!_actx) _actx = new AC();
+    if (_actx.state === "suspended") _actx.resume();
+    return _actx;
+  } catch { return null; }
+}
+function makeNoiseBuffer(ctx, mode) {
+  const len = ctx.sampleRate * 2;
+  const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+  const data = buf.getChannelData(0);
+  let last = 0;
+  for (let i = 0; i < len; i++) {
+    const w = Math.random() * 2 - 1;
+    if (mode === "phono") {
+      last = (last + 0.08 * w) / 1.08;
+      const pop = Math.random() < 0.0011 ? (Math.random() * 2 - 1) * 1.15 : 0;
+      data[i] = clamp(last * 2.2 + w * 0.22 + pop, -1, 1);
+    } else if (mode === "radio") {
+      data[i] = w * 0.85;
+    } else {
+      last = (last + 0.04 * w) / 1.04;
+      data[i] = last * 1.2 + w * 0.16;
+    }
+  }
+  return buf;
+}
+function stopAmbient() {
+  if (_noiseGain && _actx) {
+    try { _noiseGain.gain.setTargetAtTime(0, _actx.currentTime, 0.04); } catch {}
+  }
+}
+function setAmbient(mode, level) {
+  if (muted || level <= 0.001) { stopAmbient(); return; }
+  const ctx = ensureCtx();
+  if (!ctx) return;
+  if (!_noiseNode || _noiseType !== mode) {
+    try { if (_noiseNode) _noiseNode.stop(); } catch {}
+    _noiseType = mode;
+    _noiseNode = ctx.createBufferSource();
+    _noiseNode.buffer = makeNoiseBuffer(ctx, mode);
+    _noiseNode.loop = true;
+    _noiseFilter = ctx.createBiquadFilter();
+    _noiseGain = ctx.createGain();
+    _noiseGain.gain.value = 0;
+    if (mode === "phono") { _noiseFilter.type = "bandpass"; _noiseFilter.frequency.value = 1150; _noiseFilter.Q.value = 0.7; }
+    else if (mode === "radio") { _noiseFilter.type = "bandpass"; _noiseFilter.frequency.value = 1900; _noiseFilter.Q.value = 0.9; }
+    else { _noiseFilter.type = "highpass"; _noiseFilter.frequency.value = 2600; }
+    _noiseNode.connect(_noiseFilter);
+    _noiseFilter.connect(_noiseGain);
+    _noiseGain.connect(ctx.destination);
+    _noiseNode.start();
+  }
+  try { _noiseGain.gain.setTargetAtTime(clamp(level, 0, 0.22), ctx.currentTime, 0.05); } catch {}
+}
+function playFoley(kind) {
+  const ctx = ensureCtx();
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  const tone = (freq, dur, type = "sine", vol = 0.06, delay = 0, endFreq = null) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(freq, t + delay);
+    if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + delay + dur);
+    g.gain.setValueAtTime(0.0001, t + delay);
+    g.gain.linearRampToValueAtTime(vol, t + delay + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
+    o.connect(g); g.connect(ctx.destination);
+    o.start(t + delay); o.stop(t + delay + dur + 0.02);
+  };
+  if (kind === "crank") tone(190, 0.022, "triangle", 0.035, 0, 120);
+  else if (kind === "switch") { tone(900, 0.02, "square", 0.04, 0, 260); }
+  else if (kind === "eject") { tone(260, 0.08, "sawtooth", 0.04, 0, 110); tone(520, 0.06, "triangle", 0.05, 0.09, 310); }
+  else if (kind === "insert") { tone(180, 0.07, "square", 0.04, 0, 95); tone(380, 0.06, "triangle", 0.04, 0.05); }
+  else if (kind === "cdTray") { tone(210, 0.28, "sine", 0.035, 0, 260); }
+  else if (kind === "cdLock") { tone(1320, 0.05, "sine", 0.045, 0); tone(1760, 0.07, "sine", 0.04, 0.06); }
+  else if (kind === "wheelTick") tone(3200, 0.008, "triangle", 0.032, 0, 2100);
+  else if (kind === "confirm") { tone(330, 0.09, "triangle", 0.06, 0, 220); tone(523.25, 0.16, "triangle", 0.05, 0.05); }
+  else if (kind === "win") [392, 493.88, 587.33, 783.99].forEach((f, idx) => tone(f, 0.3, "triangle", 0.05, idx * 0.065));
+}
+
+function stopPlaybackEngines() {
+  if (phonoRaf) { cancelAnimationFrame(phonoRaf); phonoRaf = null; }
+  if (flutterTimer) { clearInterval(flutterTimer); flutterTimer = null; }
+  if (cdTimer) { clearTimeout(cdTimer); cdTimer = null; }
+  stopAmbient();
+}
+function stopAudio() {
+  stopPlaybackEngines();
+  au.pause();
+  try { au.currentTime = 0; } catch {}
+  au.playbackRate = 1;
+  au.volume = 1;
+  cassMode = "stop";
+  syncHardwareVisuals();
+}
+
+/* ============================================================
+   Turnstile, Supabase, Battle Param & Data Loaders
+   ============================================================ */
 const yearRandomCache = new Map();
 function shuffleArray(arr) {
   const a = arr.slice();
@@ -84,9 +249,8 @@ function pickUpToTen(items, cacheKey, lockedId = null) {
   }
   let picked;
   if (lockedId && items.some(it => it.id === lockedId)) {
-    const lockedItem = items.find(it => it.id === lockedId);
-    const rest = shuffleArray(items.filter(it => it.id !== lockedId)).slice(0, 9);
-    picked = shuffleArray([lockedItem, ...rest]);
+    const locked = items.find(it => it.id === lockedId);
+    picked = shuffleArray([locked, ...shuffleArray(items.filter(it => it.id !== lockedId)).slice(0, 9)]);
   } else {
     picked = shuffleArray(items).slice(0, 10);
   }
@@ -95,9 +259,7 @@ function pickUpToTen(items, cacheKey, lockedId = null) {
 }
 
 let _tsWidgetId = null, _tsToken = "", _tsWaiters = [];
-function getTurnstileSiteKey() {
-  return String(CONFIG?.public?.turnstileSiteKey || "").trim();
-}
+function getTurnstileSiteKey() { return String(CONFIG?.public?.turnstileSiteKey || "").trim(); }
 function initTurnstile() {
   const siteKey = getTurnstileSiteKey();
   if (!siteKey || !window.turnstile || _tsWidgetId !== null) return;
@@ -105,41 +267,19 @@ function initTurnstile() {
     _tsWidgetId = window.turnstile.render("#cfTurnstile", {
       sitekey: siteKey,
       appearance: "interaction-only",
-      callback: (tok) => {
-        _tsToken = tok;
-        while (_tsWaiters.length) _tsWaiters.shift()(tok);
-      },
-      "expired-callback": () => {
-        _tsToken = "";
-        try { window.turnstile.reset(_tsWidgetId); } catch {}
-      },
-      "error-callback": () => {
-        _tsToken = "";
-        while (_tsWaiters.length) _tsWaiters.shift()("");
-      }
+      callback: (tok) => { _tsToken = tok; while (_tsWaiters.length) _tsWaiters.shift()(tok); },
+      "expired-callback": () => { _tsToken = ""; try { window.turnstile.reset(_tsWidgetId); } catch {} },
+      "error-callback": () => { _tsToken = ""; while (_tsWaiters.length) _tsWaiters.shift()(""); }
     });
   } catch {}
 }
-
 function consumeTurnstileToken() {
   return new Promise((resolve) => {
     if (!getTurnstileSiteKey()) { resolve(""); return; }
     initTurnstile();
-    if (_tsToken) {
-      const tok = _tsToken; _tsToken = "";
-      try { window.turnstile.reset(_tsWidgetId); } catch {}
-      resolve(tok);
-      return;
-    }
+    if (_tsToken) { const tok = _tsToken; _tsToken = ""; try { window.turnstile.reset(_tsWidgetId); } catch {} resolve(tok); return; }
     const timer = setTimeout(() => resolve(""), 7000);
-    _tsWaiters.push((tok) => {
-      clearTimeout(timer);
-      if (tok) {
-        _tsToken = "";
-        try { window.turnstile.reset(_tsWidgetId); } catch {}
-      }
-      resolve(tok);
-    });
+    _tsWaiters.push((tok) => { clearTimeout(timer); if (tok) { _tsToken = ""; try { window.turnstile.reset(_tsWidgetId); } catch {} } resolve(tok); });
   });
 }
 
@@ -149,126 +289,20 @@ function parseBattleParam() {
     const prefixMap = CONFIG?.idPrefix;
     if (!raw || raw.length > 2048 || !prefixMap) return null;
     const parts = raw.split(".");
-    const cat = parts[0];
-    const era = ERAS.some(e => e[0] === parts[1]) ? parts[1] : "all";
+    const cat = parts[0], era = ERAS.some(e => e[0] === parts[1]) ? parts[1] : "all";
     const pairsStr = parts.length >= 5 ? parts[4] : parts[3];
     if (!cat || !pairsStr || !Object.hasOwn(prefixMap, cat)) return null;
-
-    const expectedPrefix = prefixMap[cat];
-    const picks = Object.create(null);
-
+    const expected = prefixMap[cat], picks = Object.create(null);
     pairsStr.split(",").slice(0, 60).forEach(seg => {
       const [y, id] = seg.split(":");
-      if (
-        y &&
-        id &&
-        /^\d{4}$/.test(y) &&
-        new RegExp(`^${expectedPrefix}${y}_\\d+$`).test(id)
-      ) {
-        picks[y] = id;
-      }
+      if (y && id && /^\d{4}$/.test(y) && new RegExp(`^${expected}${y}_\\d+$`).test(id)) picks[y] = id;
     });
     return Object.keys(picks).length ? { cat, era, picks } : null;
-  } catch {
-    return null;
-  }
+  } catch { return null; }
 }
-
 function buildBattleUrl() {
-  const list = pickList();
-  const pairs = list.map(p => `${p.y}:${p.s.id}`).join(",");
-  const base = location.origin + location.pathname;
-  return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
-}
-
-/* Automatic Simplified <-> Traditional conversion powered by OpenCC */
-function L(s) {
-  if (!s) return "";
-  if (uiLang !== "tw" || !window.OpenCC) return s;
-  try {
-    conv = conv || OpenCC.Converter({ from: "cn", to: "twp" });
-    return conv(s);
-  } catch {
-    return s;
-  }
-}
-function toCn(s) {
-  if (!s) return "";
-  if (!window.OpenCC) return s;
-  try {
-    convToCn = convToCn || OpenCC.Converter({ from: "t", to: "cn" });
-    return convToCn(s);
-  } catch {
-    return s;
-  }
-}
-function normalizeMatchText(str) {
-  return toCn(String(str || ""))
-    .toLowerCase()
-    .replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "");
-}
-function isVariousArtist(artist) {
-  const norm = normalizeMatchText(artist);
-  return (CONFIG?.variousArtistLabels || []).some(lbl => norm.includes(normalizeMatchText(lbl)));
-}
-function itemTitle(it) {
-  if (!it) return "";
-  const base = (it.sc || "").trim() || toCn((it.tc || "").trim());
-  return uiLang === "tw" ? L(base) : base;
-}
-function itemCreator(it) {
-  if (!it) return "";
-  const base = (it.creator || "").trim() || toCn((it.creatorTc || "").trim());
-  if (!base) return "";
-  const parts = base.split(/\s*\/\s*/);
-  const deduped = parts.length === 2 && toCn(parts[0]) === toCn(parts[1]) ? parts[0] : base;
-  return uiLang === "tw" ? L(deduped) : deduped;
-}
-
-function brandHTML() { return BRAND.map((c, i) => `<span class="${i === 1 || i === 3 ? "hl" : ""}">${L(c)}</span>`).join("") + `<span class="hl">${L("个")}</span>`; }
-function cnYear(y) {
-  const digits = L("〇壹贰叁肆伍陆柒捌玖");
-  return /^\d{4}$/.test(y) ? y.replace(/\d/g, d => digits[d]) : L("经典");
-}
-function hash(s) { let h = 0; for (const c of (s || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
-function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
-function openModal(h) { $("mbody").innerHTML = h; $("modal").hidden = false; }
-function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
-
-let _actx = null;
-function playSfx(kind) {
-  if (muted) return;
-  if (kind === "pick" && !au.paused) return;
-  try {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return;
-    if (!_actx) _actx = new AC();
-    if (_actx.state === "suspended") _actx.resume();
-    const t = _actx.currentTime;
-    const tone = (freq, dur, type = "sine", vol = 0.08, delay = 0, endFreq = null) => {
-      const o = _actx.createOscillator(), g = _actx.createGain();
-      o.type = type; o.frequency.setValueAtTime(freq, t + delay);
-      if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t + delay + dur);
-      g.gain.setValueAtTime(0.001, t + delay);
-      g.gain.linearRampToValueAtTime(vol, t + delay + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + dur);
-      o.connect(g); g.connect(_actx.destination);
-      o.start(t + delay); o.stop(t + delay + dur + 0.02);
-    };
-    if (design === "a") {
-      if (kind === "pick") tone(320, 0.06, "triangle", 0.06, 0, 180);
-      else if (kind === "confirm") { tone(196, 0.14, "sine", 0.09, 0, 130); tone(523.25, 0.22, "triangle", 0.05, 0.04); }
-      else if (kind === "win") [392, 493.88, 587.33, 783.99].forEach((f, idx) => tone(f, 0.35, "triangle", 0.06, idx * 0.07));
-    } else if (design === "b") {
-      if (kind === "pick") tone(580, 0.07, "sine", 0.06, 0, 880);
-      else if (kind === "confirm") { tone(523.25, 0.09, "square", 0.035, 0); tone(783.99, 0.14, "triangle", 0.06, 0.06); }
-      else if (kind === "win") [523.25, 659.25, 783.99, 1046.5].forEach((f, idx) => tone(f, 0.28, "triangle", 0.06, idx * 0.06));
-    } else {
-      if (kind === "pick") tone(440, 0.05, "sine", 0.05, 0, 330);
-      else if (kind === "confirm") { tone(165, 0.16, "triangle", 0.11, 0, 85); tone(659.25, 0.18, "sine", 0.04, 0.03); }
-      else if (kind === "win") [523.25, 587.33, 659.25, 783.99, 1046.5].forEach((f, idx) => tone(f, 0.36, "sine", 0.06, idx * 0.065));
-    }
-  } catch {}
+  const pairs = pickList().map(p => `${p.y}:${p.s.id}`).join(",");
+  return `${location.origin}${location.pathname}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
 }
 
 const CATALOG_PROMISES = Object.create(null);
@@ -278,18 +312,11 @@ async function ensureCatalogLoaded(cat) {
   CATALOG_PROMISES[cat] = (async () => {
     try {
       const r = await fetch(`./data/${cat}.json${dataQuerySuffix()}`);
-      if (r.ok) {
-        CATALOGS[cat] = await r.json();
-        Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
-      }
-    } catch {}
-    finally {
-      delete CATALOG_PROMISES[cat];
-    }
+      if (r.ok) { CATALOGS[cat] = await r.json(); Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; }); }
+    } catch {} finally { delete CATALOG_PROMISES[cat]; }
   })();
   return CATALOG_PROMISES[cat];
 }
-
 function sb() {
   try {
     const url = String(CONFIG?.public?.supabaseUrl || "").trim();
@@ -298,21 +325,16 @@ function sb() {
     return _sb || (_sb = window.supabase.createClient(url, key));
   } catch { return null; }
 }
-
 async function fetchYearVotes(cat, year) {
   const cl = sb(); if (!cl) return;
   const { data, error } = await cl.from("work_votes").select("item_id, save_count, dm_wins").eq("category", cat).eq("year", Number(year));
   if (error) { toast("❌ " + error.message); return; }
   if (data) data.forEach(d => { votesMap[`${cat}_${year}_${d.item_id}`] = d; });
 }
-
 async function sendVote(cat, year, item, isDm = false) {
   const cl = sb(); if (!cl) return false;
   const turnstileToken = await consumeTurnstileToken();
-  if (!turnstileToken) {
-    toast("Verification blocked or timed out. Disable ad-blockers or refresh and retry.");
-    return false;
-  }
+  if (!turnstileToken) { toast("Verification blocked or timed out. Disable ad-blockers or refresh and retry."); return false; }
   const { data, error } = await cl.functions.invoke("vote", {
     body: {
       item_id: item.id, category: cat, year: Number(year),
@@ -320,400 +342,784 @@ async function sendVote(cat, year, item, isDm = false) {
       is_dm: isDm, voter_id: voterId, turnstileToken
     }
   });
-  if (error || data?.error) {
-    toast("❌ " + (data?.error || error?.message || "Vote verification failed."));
-    return false;
-  }
-  delete rankCache[`${cat}_save`];
-  delete rankCache[`${cat}_dm`];
+  if (error || data?.error) { toast("❌ " + (data?.error || error?.message || "Vote verification failed.")); return false; }
+  delete rankCache[`${cat}_save`]; delete rankCache[`${cat}_dm`];
   await fetchYearVotes(cat, year);
   return true;
 }
 
 function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}`; }
-function loadState() {
-  try {
-    const s = JSON.parse(ls(stateKey()));
-    if (s && typeof s.round === "number" && s.picks) return s;
-  } catch {}
-  return { round: 0, picks: {} };
-}
+function loadState() { try { const s = JSON.parse(ls(stateKey())); if (s && typeof s.round === "number" && s.picks) return s; } catch {} return { round: 0, picks: {} }; }
 function persist() { ls(stateKey(), JSON.stringify(S)); }
-
 function buildRounds() {
   const catData = CATALOGS[curCat] || {};
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
-  const minY = eraMeta[3], maxY = eraMeta[4];
-  return Object.keys(catData).sort().filter(y => Number(y) >= minY && Number(y) <= maxY).map(y => {
+  return Object.keys(catData).sort().filter(y => Number(y) >= eraMeta[3] && Number(y) <= eraMeta[4]).map(y => {
     const filtered = (catData[y] || []).filter(it => fGenre === "all" || it.genre === fGenre);
-    const cacheKey = `${curCat}:${fGenre}:${y}`;
-    const lockedId = S?.picks?.[y] || null;
-    return {
-      y,
-      items: pickUpToTen(filtered, cacheKey, lockedId)
-    };
+    return { y, items: pickUpToTen(filtered, `${curCat}:${fGenre}:${y}`, S?.picks?.[y] || null) };
   }).filter(r => r.items.length > 0);
 }
-
 function getPickedIndex(r) {
   if (!r || !S?.picks) return null;
-  const v = S.picks[r.y];
-  if (v == null) return null;
+  const v = S.picks[r.y]; if (v == null) return null;
   if (typeof v === "number") return v < r.items.length ? v : null;
-  const idx = r.items.findIndex(it => it.id === v);
-  return idx >= 0 ? idx : null;
+  const idx = r.items.findIndex(it => it.id === v); return idx >= 0 ? idx : null;
+}
+function pickList() {
+  return ROUNDS.map(r => { const idx = getPickedIndex(r); return idx != null ? { y: r.y, s: r.items[idx] } : null; }).filter(Boolean);
 }
 
-function showTriviaFor(it, year) {
-  const box = $("triviaBox");
-  if (!it) { box.hidden = true; return; }
-  box.hidden = false;
-
-  let battleHtml = "";
-  if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && FRIEND_BATTLE.picks[year]) {
-    const fid = FRIEND_BATTLE.picks[year];
-    const fItem = ITEMS_BY_ID[fid];
-    if (fItem) {
-      const same = fid === it.id;
-      battleHtml = `<div style="margin-bottom:8px;padding:8px 12px;border-radius:8px;background:${same ? "rgba(16,185,129,.16)" : "rgba(244,63,94,.16)"};font-weight:700;font-size:13px;">
-        ${same ? `🤝 ${escHtml(L("默契！好友在这一年也救下了"))}《${escHtml(itemTitle(fItem))}》` : `💥 ${escHtml(L("分歧！好友在这一年选的是"))}《${escHtml(itemTitle(fItem))}》`}
-      </div>`;
-    }
-  }
-
-  if (TRIVIA[it.id]) {
-    box.innerHTML = `${battleHtml}<div class="tb-head">💡 ${escHtml(L("作品冷知识"))} · 《${escHtml(itemTitle(it))}》</div><div>${escHtml(L(TRIVIA[it.id]))}</div>`;
-  } else {
-    const cr = itemCreator(it);
-    box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${escHtml(itemTitle(it))}》(${escHtml(year)})</div><div style="opacity:.8">${cr ? `${escHtml(L("主创/演唱"))}：${escHtml(cr)} · ` : ""}${escHtml(L("经典代表作之一"))}</div>`;
-  }
-}
-
-function stopAudio(keepSeq = false) {
-  clearTimeout(seqSkipTimer);
-  if (!keepSeq) seqActive = false;
-  au.pause();
-  try { au.currentTime = 0; } catch {}
-  if (playingEl) {
-    playingEl.classList.remove("playing");
-    const b = playingEl.querySelector(".play");
-    if (b) b.textContent = "▶";
-    playingEl = null;
-  }
-}
-
-async function resolveAudioUrl(el, it, forceRefresh = false) {
+/* ============================================================
+   Audio resolution & era playback runner
+   ============================================================ */
+async function resolveAudioUrl(it, forceRefresh = false) {
   if (it.previewUrl && !forceRefresh) return it.previewUrl;
   const titleQuery = (it.sc || toCn(it.tc || "")).trim();
   if (!titleQuery) return "";
   const artist = (it.creator || toCn(it.creatorTc || "")).split(/[/|、&]/)[0].trim();
-  const countries =
-    it.region === "HK"
-      ? (CONFIG?.music?.hkFirstStores || ["HK", "TW", "US"])
-      : (CONFIG?.music?.stores || ["TW", "HK", "US"]);
-  const badPatterns = CONFIG?.badVersionPatterns;
-  const badRe = Array.isArray(badPatterns) && badPatterns.length ? new RegExp(badPatterns.join("|"), "i") : null;
-  const qNorm = normalizeMatchText(titleQuery);
-  const aNorm = normalizeMatchText(artist);
-  const various = isVariousArtist(artist);
-
+  const countries = it.region === "HK" ? (CONFIG?.music?.hkFirstStores || ["HK", "TW", "US"]) : (CONFIG?.music?.stores || ["TW", "HK", "US"]);
+  const badRe = Array.isArray(CONFIG?.badVersionPatterns) && CONFIG.badVersionPatterns.length ? new RegExp(CONFIG.badVersionPatterns.join("|"), "i") : null;
+  const qNorm = normalizeMatchText(titleQuery), aNorm = normalizeMatchText(artist), various = isVariousArtist(artist);
   for (const country of countries) {
     try {
       const q = encodeURIComponent(various || !artist ? titleQuery : `${titleQuery} ${artist}`);
-      const limit = CONFIG?.music?.searchLimit || 10;
-      const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=${country}&entity=song&limit=${limit}`);
+      const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=${country}&entity=song&limit=${CONFIG?.music?.searchLimit || 10}`);
       if (!res.ok) continue;
       const json = await res.json();
       const hit = json.results?.find(r => {
         if (!r.previewUrl) return false;
         if (badRe && badRe.test(toCn(`${r.trackName || ""} ${r.collectionName || ""}`))) return false;
-        const tn = normalizeMatchText(r.trackName);
-        const an = normalizeMatchText(r.artistName);
-        const titleOk = qNorm && (tn === qNorm || (qNorm.length >= 2 && (tn.includes(qNorm) || qNorm.includes(tn))));
-        const artistOk = !aNorm || various || an.includes(aNorm) || aNorm.includes(an);
-        return titleOk && artistOk;
+        const tn = normalizeMatchText(r.trackName), an = normalizeMatchText(r.artistName);
+        return (tn === qNorm || (qNorm.length >= 2 && (tn.includes(qNorm) || qNorm.includes(tn)))) && (!aNorm || various || an.includes(aNorm) || aNorm.includes(an));
       });
-      if (hit) {
-        it.previewUrl = hit.previewUrl;
-        if (!it.poster && hit.artworkUrl100) {
-          it.poster = hit.artworkUrl100.replace("100x100", "600x600");
-          const img = el.querySelector(".art"), cov = el.querySelector(".cover"), rart = el.querySelector(".rart");
-          if (img && cov) { img.onload = () => { img.classList.add("loaded"); cov.classList.add("hasart"); }; img.src = it.poster; }
-          if (rart) { rart.src = it.poster; rart.classList.add("loaded"); }
-        }
-        return hit.previewUrl;
-      }
+      if (hit) { it.previewUrl = hit.previewUrl; if (!it.poster && hit.artworkUrl100) it.poster = hit.artworkUrl100.replace("100x100", "600x600"); return hit.previewUrl; }
     } catch {}
   }
   return "";
 }
 
-async function playSong(el, it, fromSeq = false) {
-  stopAudio(fromSeq);
-  if (muted) {
-    if (fromSeq) {
-      seqActive = false;
-      updateSeqBanner(`🔇 ${escHtml(L("当前已静音，请开启左侧栏声音后试听，或点击「快进揭晓」显示全部"))}`, true, false);
-    } else {
-      toast(L("当前已静音，点左侧栏 🔇 开启声音"));
-    }
-    return false;
+function startEraEngine() {
+  stopPlaybackEngines();
+  if (curCat !== "music" || au.paused) return;
+
+  if (activePlayer === "phono") {
+    au.volume = muted ? 0 : 0.9;
+    if (phonoAutoWind && phonoRpm < 55) phonoRpm = 60;
+    const tick = () => {
+      if (activePlayer !== "phono") return;
+      if (phonoHoldWind) phonoRpm = clamp(phonoRpm + 2.4, 0, 88);
+      else if (phonoAutoWind) phonoRpm += (60 - phonoRpm) * 0.08 + (Math.random() - 0.5) * 0.4;
+      else phonoRpm = Math.max(0, phonoRpm - 0.65);
+
+      const rate = clamp(phonoRpm / 60, 0.36, 1.45);
+      au.playbackRate = rate;
+      setAmbient("phono", phonoRpm > 8 ? 0.065 + 0.03 * (rate / 1.4) : 0);
+      if (phonoRpm > 8) {
+        phonoAngle = (phonoAngle + phonoRpm * 0.14) % 360;
+        const arm = $("phonoCrankArm"); if (arm) arm.style.transform = `rotate(${phonoAngle}deg)`;
+      }
+      const rpmEl = $("phonoRpm"); if (rpmEl) rpmEl.textContent = `${Math.round(phonoRpm)} RPM`;
+      if (phonoRpm < 12 && !phonoAutoWind && !phonoHoldWind && !au.paused) {
+        au.pause();
+        stopAmbient();
+        syncHardwareVisuals();
+        return;
+      }
+      if (!au.paused) phonoRaf = requestAnimationFrame(tick);
+    };
+    phonoRaf = requestAnimationFrame(tick);
+  } else if (activePlayer === "radio") {
+    applyRadioAudio();
+  } else if (activePlayer === "cassette") {
+    au.volume = muted ? 0 : 0.96;
+    cassMode = "play";
+    setAmbient("cassette", 0.022);
+    const t0 = performance.now();
+    flutterTimer = setInterval(() => {
+      if (au.paused || activePlayer !== "cassette") { clearInterval(flutterTimer); flutterTimer = null; return; }
+      const s = (performance.now() - t0) / 1000;
+      au.playbackRate = 1 + 0.0045 * Math.sin(s * 2.6) + 0.002 * Math.sin(s * 7.1);
+    }, 80);
+  } else {
+    au.volume = 1;
+    au.playbackRate = 1;
+    stopAmbient();
   }
-  const btn = el.querySelector(".play");
-  if (btn) btn.textContent = "…";
-  const hadCachedUrl = Boolean(it.previewUrl);
-  let url = await resolveAudioUrl(el, it, false);
-  if (!url) {
-    if (btn) btn.textContent = "▶";
-    if (!fromSeq) toast(L("未找到官方试听"));
-    return false;
-  }
-  if (fromSeq && !seqActive) {
-    if (btn) btn.textContent = "▶";
-    return false;
-  }
-  au.src = url;
-  try {
-    await au.play();
-    el.classList.add("playing");
-    if (btn) btn.textContent = "⏸";
-    playingEl = el;
-    return true;
-  } catch (err) {
-    if (hadCachedUrl && err?.name !== "NotAllowedError") {
-      url = await resolveAudioUrl(el, it, true);
-      if (url) {
+}
+
+async function playCurrentTrack(it, isManualToggle = false) {
+  const token = ++playReqToken;
+  if (curCat !== "music" || !it) return false;
+  if (muted) { toast(L("当前已静音，点左侧栏 🔇 开启声音")); return false; }
+  if (activePlayer === "radio" && !radioOn) { toast(L("收音机电源未打开，请先点 POWER")); return false; }
+
+  const hadCached = Boolean(it.previewUrl);
+  let url = await resolveAudioUrl(it, false);
+  if (token !== playReqToken) return false;
+  if (!url) { toast(L("未找到官方试听")); return false; }
+
+  if (au.src !== url || au.paused) {
+    if (au.src !== url) au.src = url;
+    try {
+      await au.play();
+    } catch (err) {
+      if (hadCached && err?.name !== "NotAllowedError") {
+        url = await resolveAudioUrl(it, true);
+        if (token !== playReqToken || !url) return false;
         au.src = url;
-        try {
-          await au.play();
-          el.classList.add("playing");
-          if (btn) btn.textContent = "⏸";
-          playingEl = el;
-          return true;
-        } catch {}
+        try { await au.play(); } catch { if (!isManualToggle) toast(L("点播放键开始试听")); return false; }
+      } else {
+        if (!isManualToggle) toast(L("浏览器拦截了自动播放，请点播放器上的 ▶ 开始"));
+        return false;
       }
     }
-    if (btn) btn.textContent = "▶";
-    if (fromSeq) {
-      seqActive = false;
-      updateSeqBanner(`▶ ${escHtml(L("浏览器拦截了自动播放，请点击卡片左上角 ▶ 试听，或点「快进揭晓」"))}`, true, false);
-    } else {
-      toast(L("播放失败"));
-    }
-    return false;
+  }
+  startEraEngine();
+  syncHardwareVisuals();
+  return true;
+}
+
+function togglePlayPause() {
+  const r = ROUNDS[S.round]; if (!r || sel == null) return;
+  const it = r.items[sel];
+  if (curCat !== "music") { openTrailer(it, r.y); return; }
+  if (!au.paused) {
+    au.pause();
+    stopPlaybackEngines();
+    cassMode = "stop";
+    syncHardwareVisuals();
+  } else {
+    if (activePlayer === "phono" && phonoRpm < 20) phonoRpm = 60;
+    playCurrentTrack(it, true);
   }
 }
 
-function updateSeqBanner(html, show = true, showControls = false) {
-  const b = $("seqBanner");
-  b.hidden = !show;
-  if (!show) return;
-  b.innerHTML = `
-    <div class="seq-top">
-      <div class="seq-left"><span class="seq-dot"></span><span>${html}</span></div>
-      ${showControls ? `
-        <div class="seq-right">
-          <span class="seq-time" id="seqTime">0:00 / 0:30</span>
-          <button class="seq-next" id="seqNextBtn">⏭ ${escHtml(L("下一首"))}</button>
-        </div>` : ""}
-    </div>
-    ${showControls ? `<div class="seq-prog"><div class="seq-fill" id="seqFill"></div></div>` : ""}
-  `;
-  const nb = $("seqNextBtn");
-  if (nb) nb.onclick = () => {
-    const nextIdx = seqIdx + 1;
-    stopAudio(true);
-    runMusicSequenceStep(nextIdx);
-  };
+/* Radio frequency math */
+function stationFreqForIndex(idx, total) {
+  const span = 1000;
+  return Math.round(560 + (idx / Math.max(1, total - 1)) * span);
 }
-
-au.ontimeupdate = () => {
-  const fill = $("seqFill"), tm = $("seqTime");
-  if (!fill || !tm || !au.duration) return;
-  const pct = Math.min(100, Math.round((au.currentTime / au.duration) * 100));
-  fill.style.width = pct + "%";
-  const fmt = s => `0:${String(Math.floor(s)).padStart(2, "0")}`;
-  tm.textContent = `${fmt(au.currentTime)} / ${fmt(au.duration)}`;
-};
-
-async function runMusicSequenceStep(idx) {
+function applyRadioAudio() {
   const r = ROUNDS[S.round];
-  if (!seqActive || !r || curCat !== "music" || view !== "play") return;
-  if (idx >= r.items.length) {
-    seqActive = false;
-    updateSeqBanner(`✅ ${escHtml(L("本年全部"))} ${r.items.length} ${escHtml(L("首歌已揭晓完毕，请选中你最想留下的一首！"))}`, true, false);
-    upd();
-    return;
-  }
-
-  seqIdx = idx;
-  const g = $("grid");
-  const card = g.children[idx];
-  const it = r.items[idx];
-  if (!card) return;
-
-  card.hidden = false;
-  requestAnimationFrame(() => card.classList.add("show"));
-  revealed = Math.max(revealed, idx + 1);
-  upd();
-
-  const hasMore = idx + 1 < r.items.length;
-  updateSeqBanner(`${escHtml(L("盲盒试听揭晓中"))}：${escHtml(L("第"))} ${idx + 1} / ${r.items.length} ${escHtml(L("首"))} · 《${escHtml(itemTitle(it))}》— ${escHtml(itemCreator(it))}`, true, hasMore);
-  const ok = await playSong(card, it, true);
-  if (!seqActive) return;
-
-  if (!ok && !muted) {
-    updateSeqBanner(`⏭ 《${escHtml(itemTitle(it))}》${escHtml(L("暂缺试听源，即将揭晓下一首..."))}`, true, false);
-    seqSkipTimer = setTimeout(() => runMusicSequenceStep(idx + 1), 1400);
-  }
-}
-
-au.onended = () => {
-  const wasSeq = seqActive;
-  const nextIdx = seqIdx + 1;
-  stopAudio(wasSeq);
-  if (wasSeq && curCat === "music" && view === "play") {
-    runMusicSequenceStep(nextIdx);
-  }
-};
-
-function fastRevealAll() {
-  timers.forEach(clearTimeout); timers = [];
-  clearTimeout(seqSkipTimer);
-  seqActive = false;
-  stopAudio();
-  const cards = [...$("grid").children];
-  cards.forEach(c => { c.hidden = false; c.classList.add("show"); });
-  revealed = cards.length;
-  if (curCat === "music") {
-    updateSeqBanner(`⏩ ${escHtml(L("已快进揭晓全部"))} ${cards.length} ${escHtml(L("首歌曲，并已暂停播放（点击任意歌曲左上角 ▶ 可单独试听）"))}`, true, false);
-  }
-  upd();
-}
-
-function openTrailer(it, year) {
-  const title = escHtml(itemTitle(it));
-  const qTitle = it.sc || toCn(it.tc || "");
-  const bili = `https://search.bilibili.com/all?keyword=${encodeURIComponent(qTitle + " 预告片")}`;
-  const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(qTitle + " 预告片 trailer")}`;
-  const rawKey = it.trailerKey || it.videoId || it.youtubeId || "";
-  const safeKey = /^[A-Za-z0-9_-]{6,20}$/.test(rawKey) ? rawKey : "";
-  openModal(`
-    <h3>🎬 ${title} (${escHtml(year)})</h3>
-    ${safeKey
-      ? `<iframe class="tframe" src="https://www.youtube.com/embed/${safeKey}?autoplay=1" allowfullscreen></iframe>`
-      : `<div class="note">${escHtml(L("暂未匹配到内置 YouTube 预告片，请点击下方直接搜索观看："))}</div>`}
-    <div class="controls" style="margin-bottom:0;">
-      <a class="btn main" href="${bili}" target="_blank" rel="noopener noreferrer">📺 ${escHtml(L("B站看预告片"))}</a>
-      <a class="btn" href="${yt}" target="_blank" rel="noopener noreferrer">▶ ${escHtml(L("YouTube 搜预告"))}</a>
-    </div>
-  `);
-}
-
-const fx = $("fx"), fctx = fx.getContext("2d"); let parts = [], fxRun = false;
-function sizeFx() { const d = Math.min(window.devicePixelRatio || 1, 2); fx.width = innerWidth * d; fx.height = innerHeight * d; fctx.setTransform(d, 0, 0, d, 0, 0); }
-addEventListener("resize", sizeFx); sizeFx();
-function burst(x, y) {
-  if (design !== "b") return;
-  const cols = ["#25e8ff","#ff2e97","#b7ff2e","#ffb020","#e8f0ff"];
-  for (let i = 0; i < 95; i++) {
-    const a = Math.random() * Math.PI * 2, v = 2 + Math.random() * 6.5;
-    parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 3, l: 1, s: 2 + Math.random() * 3.5, c: cols[i % 5], r: Math.random() * Math.PI });
-  }
-  if (!fxRun) { fxRun = true; requestAnimationFrame(fxLoop); }
-}
-function fxLoop() {
-  fctx.clearRect(0, 0, innerWidth, innerHeight);
-  parts = parts.filter(p => p.l > 0);
-  parts.forEach(p => {
-    p.x += p.vx; p.y += p.vy; p.vy += .18; p.l -= .016; p.r += .1;
-    fctx.save(); fctx.globalAlpha = Math.max(p.l, 0); fctx.translate(p.x, p.y); fctx.rotate(p.r);
-    fctx.fillStyle = p.c; fctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 1.6); fctx.restore();
+  if (!r || !radioOn) { stopAmbient(); au.volume = 0; return; }
+  let bestIdx = 0, bestDist = 9999;
+  r.items.forEach((_, idx) => {
+    const d = Math.abs(radioFreq - stationFreqForIndex(idx, r.items.length));
+    if (d < bestDist) { bestDist = d; bestIdx = idx; }
   });
-  if (parts.length) requestAnimationFrame(fxLoop); else { fxRun = false; fctx.clearRect(0, 0, innerWidth, innerHeight); }
+  radioTuneQ = clamp(1 - bestDist / 52, 0, 1);
+  if (activePlayer === "radio") {
+    au.volume = muted ? 0 : (0.08 + 0.92 * radioTuneQ * radioTuneQ);
+    setAmbient("radio", 0.014 + 0.14 * (1 - radioTuneQ));
+  }
+  if (radioTuneQ > 0.72 && sel !== bestIdx) {
+    sel = bestIdx;
+    const it = r.items[sel];
+    if (getPickedIndex(r) != null) showTriviaFor(it, r.y);
+    upd();
+    if (curCat === "music") playCurrentTrack(it, false);
+    else syncHardwareVisuals();
+  } else {
+    syncHardwareVisuals();
+  }
 }
 
-function buildCard(it, i, ctx, year, totalVotes, showVotes) {
-  const el = document.createElement("div"); el.className = "card";
-  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const rawName = it.sc || toCn(it.tc || "");
-  const h = hash(rawName) % 360;
-  const emoji = catMeta.emojis[(i * 3 + hash(rawName)) % catMeta.emojis.length];
-  const bg = design === "b" ? ` style="background:linear-gradient(135deg,hsl(${h},45%,20%),hsl(${(h+50)%360},45%,12%))"` : "";
-  const isTall = curCat !== "music";
-  const regLabel = regionLabel(it.region);
-  const vCount = votesMap[`${curCat}_${year}_${it.id}`]?.save_count || 0;
-  const pct = totalVotes > 0 ? Math.round((vCount / totalVotes) * 1000) / 10 : 0;
+/* ============================================================
+   Visual sync across all 5 hardware players
+   ============================================================ */
+function syncHardwareVisuals() {
+  const r = ROUNDS[S.round];
+  const it = r && sel != null ? r.items[sel] : null;
+  const playing = !au.paused && curCat === "music";
+  const pct = au.duration ? clamp((au.currentTime / au.duration) * 100, 0, 100) : 0;
 
-  el.innerHTML = `
-    <div class="cover ${isTall ? "tall" : ""}"${bg}>
-      <img class="art" alt=""/>
-      <div class="disc"></div>
-      <span class="glyph">${emoji}</span>
-      <div class="wave"><i></i><i></i><i></i><i></i><i></i></div>
-      <button class="play" aria-label="媒体">${curCat === "music" ? "▶" : "🎬 " + escHtml(L("预告"))}</button>
-      <span class="rtag">${ctx === "dm" ? `${escHtml(year)} · ` : ""}${escHtml(L(regLabel))}</span>
-      <span class="seal">${escHtml(L("留"))}</span>
-      <span class="lock">LOCK</span>
-    </div>
-    <div class="meta">
-      <b>${escHtml(itemTitle(it))}</b>
-      <small>${escHtml(itemCreator(it))}</small>
-      ${showVotes ? `<div class="vbar"><div class="vtrack"><div class="vfill" style="width:${pct}%"></div></div><div class="vtxt"><span>${pct}%</span><span>${vCount} ${escHtml(L("票"))}</span></div></div>` : ""}
-    </div>`;
+  // Update rack item active classes
+  document.querySelectorAll("#trackRack .titem").forEach((el, idx) => {
+    const picked = getPickedIndex(r);
+    el.classList.toggle("active", idx === sel);
+    el.classList.toggle("voted", idx === picked);
+    const showBlind = curCat === "music" && picked == null && !revealedAll && idx !== sel;
+    el.classList.toggle("blind", showBlind);
+  });
 
-  const cover = el.querySelector(".cover"), img = el.querySelector(".art");
-  if (it.poster) {
-    img.onload = () => { img.classList.add("loaded"); cover.classList.add("hasart"); };
-    img.src = it.poster;
-  }
-
-  el.querySelector(".play").onclick = e => {
-    e.stopPropagation();
-    if (curCat === "music") {
-      seqActive = false;
-      if (playingEl === el) stopAudio(); else playSong(el, it, false);
-    } else {
-      openTrailer(it, year);
+  if (activePlayer === "phono") {
+    const cyl = $("phonoCyl"), arm = $("phonoArm"), horn = $("phonoHorn"), tag = $("phonoCylTag"), btn = $("phonoPlayBtn");
+    if (cyl) cyl.classList.toggle("spin", playing && phonoRpm > 10);
+    if (horn) horn.classList.toggle("vibe", playing && phonoRpm > 10);
+    if (arm) { arm.classList.toggle("down", playing); arm.style.left = `${12 + pct * 0.72}%`; }
+    if (tag) tag.textContent = it ? itemTitle(it) : L("未选圆筒");
+    if (btn) btn.textContent = playing ? "⏸ " + L("抬针") : "▶ " + L("落针");
+    const windBtn = $("phonoWindBtn");
+    if (windBtn) { windBtn.classList.toggle("on", phonoAutoWind); windBtn.textContent = phonoAutoWind ? "⚙ " + L("自动上弦: 开") : "⚙ " + L("纯手摇模式"); }
+  } else if (activePlayer === "radio") {
+    const needle = $("radioNeedle"), fVal = $("radioFreqVal"), pLed = $("radioPowerLed"), tLed = $("radioTunedLed");
+    const grille = $("radioGrille"), scale = $("radioScale"), nowT = $("radioNowTitle"), nowS = $("radioNowSub"), kDot = $("radioKnobDot");
+    const pos = clamp((radioFreq - 530) / (1620 - 530), 0, 1) * 100;
+    if (needle) needle.style.left = `${pos}%`;
+    if (kDot) kDot.style.transform = `rotate(${-140 + (pos / 100) * 280}deg)`;
+    if (fVal) fVal.textContent = `${Math.round(radioFreq)} kHz`;
+    if (scale) scale.classList.toggle("off", !radioOn);
+    if (pLed) pLed.classList.toggle("on", radioOn);
+    if (tLed) tLed.classList.toggle("on", radioOn && radioTuneQ > 0.72);
+    if (grille) grille.classList.toggle("pulse", playing && radioTuneQ > 0.72);
+    if (nowT) nowT.textContent = !radioOn ? L("电源已关闭") : (radioTuneQ > 0.65 && it ? `《${itemTitle(it)}》` : L("电台搜寻中... 沙沙沙"));
+    if (nowS) nowS.textContent = !radioOn ? "POWER OFF" : (radioTuneQ > 0.65 && it ? itemCreator(it) : `AM ${Math.round(radioFreq)} kHz`);
+    const bars = $("radioSigBars");
+    if (bars) {
+      const lit = radioOn ? Math.round(radioTuneQ * 5) : 0;
+      [...bars.children].forEach((b, i) => b.classList.toggle("on", i < lit));
     }
-  };
-
-  if (ctx === "round") {
-    el.onclick = () => {
-      if (saving || !el.classList.contains("show")) return;
-      playSfx("pick");
-      sel = i;
-      [...$("grid").children].forEach((c, j) => c.classList.toggle("sel", j === i));
-      const r = ROUNDS[S.round];
-      if (getPickedIndex(r) != null) showTriviaFor(it, r.y);
-      upd();
-    };
+    const rPips = document.querySelectorAll(".radio-pip");
+    rPips.forEach((p, i) => p.classList.toggle("on", radioOn && i === sel && radioTuneQ > 0.72));
+    const btn = $("radioPlayBtn"); if (btn) btn.textContent = playing ? "⏸" : "▶";
+  } else if (activePlayer === "cassette") {
+    const door = $("cassDoor"), rL = $("reelL"), rR = $("reelR"), tL = $("tapeRingL"), tR = $("tapeRingR");
+    if (door) door.classList.toggle("open", cassOpen);
+    if (rL) { rL.classList.toggle("spin", playing && cassMode === "play"); rL.classList.toggle("fast", cassMode === "ff" || cassMode === "rew"); }
+    if (rR) { rR.classList.toggle("spin", playing && cassMode === "play"); rR.classList.toggle("fast", cassMode === "ff" || cassMode === "rew"); }
+    const leftSize = Math.round(38 - (pct / 100) * 14);
+    const rightSize = Math.round(24 + (pct / 100) * 14);
+    if (tL) { tL.style.width = `${leftSize}px`; tL.style.height = `${leftSize}px`; }
+    if (tR) { tR.style.width = `${rightSize}px`; tR.style.height = `${rightSize}px`; }
+    const cPlay = $("cassPlayBtn"), cEj = $("cassEjectBtn");
+    if (cPlay) cPlay.classList.toggle("down", playing);
+    if (cEj) cEj.classList.toggle("down", cassOpen);
+    const lblT = $("cassLabelTitle"), lblS = $("cassLabelSub"), lblI = $("cassLabelImg");
+    if (lblT) lblT.textContent = it ? itemTitle(it) : L("未插入磁带");
+    if (lblS) lblS.textContent = it ? `${itemCreator(it)} · SIDE A` : L("点 EJECT 选带");
+    if (lblI) { if (it?.poster) { lblI.src = it.poster; lblI.hidden = false; } else lblI.hidden = true; }
+  } else if (activePlayer === "cd") {
+    const tray = $("cdTray"), disc = $("cdDisc"), vTr = $("cdVfdTrack"), vTm = $("cdVfdTime"), vSt = $("cdVfdStatus"), bars = $("cdVfdBars"), img = $("cdDiscImg");
+    if (tray) tray.classList.toggle("open", cdOpen);
+    if (disc) disc.classList.toggle("spin", playing && !cdOpen && !cdReading);
+    if (img) { if (it?.poster) { img.src = it.poster; img.hidden = false; } else img.hidden = true; }
+    if (vTr) vTr.textContent = `TRK ${String((sel ?? -1) + 1).padStart(2, "0")}/${String(r?.items.length || 0).padStart(2, "0")}`;
+    if (vTm) vTm.textContent = cdReading ? "TOC.." : fmtTime(au.currentTime);
+    if (vSt) vSt.textContent = cdOpen ? "OPEN" : (cdReading ? "READING TOC" : (playing ? "PLAY" : "STOP"));
+    if (bars) bars.classList.toggle("live", playing && !cdOpen);
+    document.querySelectorAll(".cd-rkey").forEach((k, i) => k.classList.toggle("on", i === sel));
+  } else if (activePlayer === "dap") {
+    const fill = $("dapFill"), curT = $("dapTimeCur"), remT = $("dapTimeRem"), screen = $("dapScreen");
+    if (fill) fill.style.width = `${pct}%`;
+    if (curT) curT.textContent = fmtTime(au.currentTime);
+    if (remT) remT.textContent = au.duration ? `-${fmtTime(Math.max(0, au.duration - au.currentTime))}` : "-0:30";
+    if (screen && dapMenuMode) {
+      document.querySelectorAll("#dapList div").forEach((row, i) => {
+        row.classList.toggle("on", i === dapHighlight);
+        if (i === dapHighlight) row.scrollIntoView({ block: "nearest" });
+      });
+    }
   }
-  return el;
+}
+
+au.ontimeupdate = () => syncHardwareVisuals();
+au.onended = () => { stopPlaybackEngines(); cassMode = "stop"; syncHardwareVisuals(); };
+
+/* ============================================================
+   Render the 5 authentic interactive players
+   ============================================================ */
+function buildRackHtml(r) {
+  const picked = getPickedIndex(r);
+  const showVotes = picked != null;
+  const totalVotes = r.items.reduce((s, it) => s + (votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0), 0);
+  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+  return `<div class="rack" id="trackRack">${r.items.map((it, i) => {
+    const blind = curCat === "music" && !showVotes && !revealedAll && i !== sel;
+    const vCount = votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0;
+    const pct = totalVotes > 0 ? Math.round((vCount / totalVotes) * 100) : 0;
+    const numTxt = activePlayer === "radio" ? String(stationFreqForIndex(i, r.items.length)) : String(i + 1).padStart(2, "0");
+    const em = catMeta.emojis[(i * 3 + hash(it.sc || "")) % catMeta.emojis.length];
+    return `
+      <button type="button" class="titem ${i === sel ? "active" : ""} ${i === picked ? "voted" : ""} ${blind ? "blind" : ""}" data-idx="${i}">
+        <span class="tnum">${escHtml(numTxt)}</span>
+        <span class="tthumb">${it.poster ? `<img src="${escHtml(it.poster)}" alt=""/>` : em}</span>
+        <span class="tinfo">
+          <b>${escHtml(itemTitle(it))}</b>
+          <small>${escHtml(itemCreator(it))}</small>
+        </span>
+        ${curCat !== "music" ? `<span class="tr-btn" data-trailer="${i}">🎬 ${escHtml(L("预告"))}</span>` : ""}
+        <span class="treg">${escHtml(L(regionLabel(it.region)))}</span>
+        ${showVotes ? `<span class="tmini"><span class="tvpct">${pct}%</span><span class="tvbar"><i style="width:${pct}%"></i></span></span>` : ""}
+      </button>`;
+  }).join("")}</div>`;
+}
+
+function selectTrack(idx, autoPlay = true) {
+  const r = ROUNDS[S.round];
+  if (!r || idx < 0 || idx >= r.items.length) return;
+  sel = idx;
+  dapHighlight = idx;
+  const it = r.items[idx];
+  if (getPickedIndex(r) != null) showTriviaFor(it, r.y);
+  upd();
+
+  if (activePlayer === "radio") {
+    radioFreq = stationFreqForIndex(idx, r.items.length);
+    radioTuneQ = 1;
+    if (!radioOn) radioOn = true;
+    playFoley("switch");
+  } else if (activePlayer === "cassette") {
+    cassOpen = false;
+    cassLoaded = true;
+    playFoley("insert");
+  } else if (activePlayer === "cd") {
+    cdOpen = false;
+    cdLoaded = true;
+    cdReading = true;
+    playFoley("cdTray");
+    syncHardwareVisuals();
+    clearTimeout(cdTimer);
+    cdTimer = setTimeout(() => {
+      cdReading = false;
+      playFoley("cdLock");
+      syncHardwareVisuals();
+      if (autoPlay && curCat === "music") playCurrentTrack(it, false);
+    }, 520);
+    return;
+  } else if (activePlayer === "phono") {
+    playFoley("switch");
+    if (phonoAutoWind && phonoRpm < 50) phonoRpm = 60;
+  } else if (activePlayer === "dap") {
+    playFoley("wheelTick");
+    if (dapMenuMode) { dapMenuMode = false; renderPlayerDeck(); }
+  }
+
+  syncHardwareVisuals();
+  if (autoPlay && curCat === "music") {
+    if (activePlayer === "phono" && !phonoAutoWind && phonoRpm < 15) {
+      toast(L("请拖动右侧手摇曲柄转动圆筒，或打开「自动上弦」"));
+    } else {
+      playCurrentTrack(it, false);
+    }
+  }
+}
+
+function renderPlayerDeck() {
+  const deck = $("playerDeck");
+  const r = ROUNDS[S.round];
+  if (!deck || !r) return;
+  const it = sel != null ? r.items[sel] : null;
+  const meta = PLAYERS.find(p => p.id === activePlayer) || PLAYERS[0];
+  document.body.dataset.player = activePlayer;
+  $("eraTag").textContent = `${meta.icon} ${L(meta.name)} (${meta.era}) · ${L(meta.spec)}`;
+  const rackHtml = buildRackHtml(r);
+
+  if (activePlayer === "phono") {
+    deck.innerHTML = `
+      <div class="hw-shell hw-phono">
+        <div class="hw-grid">
+          <div class="phono-stage">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <span class="spec-pill">PHONOGRAPH · ${meta.era}</span>
+              <span class="phono-rpm" id="phonoRpm">${Math.round(phonoRpm)} RPM</span>
+            </div>
+            <div class="phono-visual">
+              <div class="phono-horn" id="phonoHorn"></div>
+              <div class="phono-mech">
+                <div class="phono-cyl-wrap">
+                  <div class="phono-arm" id="phonoArm"></div>
+                  <div class="phono-cyl" id="phonoCyl"><div class="phono-cyl-tag" id="phonoCylTag">${it ? escHtml(itemTitle(it)) : escHtml(L("请选一支圆筒"))}</div></div>
+                </div>
+                <div style="font-size:11px;opacity:.75;text-align:center">${escHtml(L(meta.desc))}</div>
+              </div>
+            </div>
+            <div class="phono-crank-row">
+              <div class="phono-crank" id="phonoCrank" title="${escHtml(L("拖拽转圈或按住摇动"))}">
+                <div class="crank-arm" id="phonoCrankArm"><div class="crank-knob"></div></div>
+              </div>
+              <div class="phono-controls">
+                <button type="button" class="hw-btn" id="phonoPlayBtn">▶ ${escHtml(L("落针"))}</button>
+                <button type="button" class="hw-btn ${phonoAutoWind ? "on" : ""}" id="phonoWindBtn">⚙ ${escHtml(L(phonoAutoWind ? "自动上弦: 开" : "纯手摇模式"))}</button>
+              </div>
+            </div>
+          </div>
+          ${rackHtml}
+        </div>
+      </div>`;
+  } else if (activePlayer === "radio") {
+    const pips = r.items.map((_, idx) => {
+      const f = stationFreqForIndex(idx, r.items.length);
+      const left = ((f - 530) / (1620 - 530)) * 100;
+      return `<span class="radio-pip ${idx === sel ? "on" : ""}" data-pip="${idx}" style="left:${left}%" title="${f} kHz"></span>`;
+    }).join("");
+    deck.innerHTML = `
+      <div class="hw-shell hw-radio">
+        <div class="radio-handle"></div>
+        <div class="hw-grid">
+          <div class="radio-face">
+            <div class="radio-top">
+              <span class="spec-pill">AM TRANSISTOR · ${meta.era}</span>
+              <div class="radio-lamps">
+                <span><i class="led red ${radioOn ? "on" : ""}" id="radioPowerLed"></i>PWR</span>
+                <span><i class="led green" id="radioTunedLed"></i>TUNED</span>
+                <button type="button" class="hw-btn ${radioOn ? "on" : ""}" id="radioPowerBtn">${radioOn ? "ON" : "OFF"}</button>
+              </div>
+            </div>
+            <div class="radio-scale-wrap ${radioOn ? "" : "off"}" id="radioScale">
+              <div class="radio-pips">${pips}</div>
+              <div class="radio-ticks"><span>540</span><span>750</span><span>950</span><span>1150</span><span>1350</span><span>1600</span></div>
+              <div class="radio-needle" id="radioNeedle"></div>
+            </div>
+            <div class="radio-mid">
+              <div class="radio-grille" id="radioGrille">
+                <div class="radio-freq" id="radioFreqVal">${Math.round(radioFreq)} kHz</div>
+                <div style="font-size:12px;font-weight:800;margin-top:2px" id="radioNowTitle"></div>
+                <div style="font-size:10px;opacity:.75" id="radioNowSub"></div>
+                <div class="radio-sig" id="radioSigBars" style="margin-top:5px">
+                  <i style="height:4px"></i><i style="height:6px"></i><i style="height:9px"></i><i style="height:11px"></i><i style="height:14px"></i>
+                </div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+                <div class="radio-knob" id="radioKnob" title="${escHtml(L("拖拽旋转调频"))}"><div class="radio-knob-dot" id="radioKnobDot"></div></div>
+                <button type="button" class="hw-btn" id="radioPlayBtn">▶</button>
+              </div>
+            </div>
+          </div>
+          ${rackHtml}
+        </div>
+      </div>`;
+  } else if (activePlayer === "cassette") {
+    deck.innerHTML = `
+      <div class="hw-shell hw-cassette">
+        <div class="hw-grid">
+          <div class="cass-deck">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="spec-pill">STEREO CASSETTE · ${meta.era}</span>
+              <span style="font-size:11px;opacity:.82">🎧 ${escHtml(L("已接入耳机"))}</span>
+            </div>
+            <div class="cass-door ${cassOpen ? "open" : ""}" id="cassDoor">
+              <div class="cass-body">
+                <div class="cass-label">
+                  <img id="cassLabelImg" ${it?.poster ? `src="${escHtml(it.poster)}"` : "hidden"} alt=""/>
+                  <div class="cass-label-txt">
+                    <b id="cassLabelTitle">${it ? escHtml(itemTitle(it)) : escHtml(L("未插入磁带"))}</b>
+                    <small id="cassLabelSub">${it ? `${escHtml(itemCreator(it))} · SIDE A` : escHtml(L("点 EJECT 选带"))}</small>
+                  </div>
+                </div>
+                <div class="cass-window">
+                  <div class="reel-slot"><div class="tape-ring" id="tapeRingL"></div><div class="reel" id="reelL"></div></div>
+                  <div class="reel-slot"><div class="tape-ring" id="tapeRingR"></div><div class="reel" id="reelR"></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="cass-keys">
+              <button type="button" class="ckey" id="cassRewBtn">⏪ REW</button>
+              <button type="button" class="ckey" id="cassPlayBtn">▶ PLAY</button>
+              <button type="button" class="ckey" id="cassStopBtn">■ STOP</button>
+              <button type="button" class="ckey" id="cassFfBtn">⏩ FF</button>
+              <button type="button" class="ckey" id="cassEjectBtn">⏏ EJECT</button>
+            </div>
+            <div style="font-size:11px;opacity:.76;text-align:center">${escHtml(L(meta.desc))}</div>
+          </div>
+          ${rackHtml}
+        </div>
+      </div>`;
+  } else if (activePlayer === "cd") {
+    const remoteBtns = r.items.map((_, i) => `<button type="button" class="cd-rkey ${i === sel ? "on" : ""}" data-cdnum="${i}">${String(i + 1).padStart(2, "0")}</button>`).join("");
+    deck.innerHTML = `
+      <div class="hw-shell hw-cd">
+        <div class="hw-grid">
+          <div class="cd-chassis">
+            <div class="cd-vfd">
+              <div class="cd-vfd-top">
+                <span class="cd-vfd-num" id="cdVfdTrack">TRK --/--</span>
+                <span class="cd-vfd-num" id="cdVfdTime">0:00</span>
+                <span class="spec-pill" id="cdVfdStatus">STOP</span>
+              </div>
+              <div class="cd-vfd-bars" id="cdVfdBars">${"<i></i>".repeat(16)}</div>
+              <div class="cd-vfd-specs">
+                <span>16-BIT DAC</span><span>5Hz–20kHz</span><span>90dB</span><span>THD 0.004%</span>
+              </div>
+            </div>
+            <div class="cd-bay">
+              <div class="cd-tray ${cdOpen ? "open" : ""}" id="cdTray">
+                <div class="cd-disc" id="cdDisc"><img id="cdDiscImg" ${it?.poster ? `src="${escHtml(it.poster)}"` : "hidden"} alt=""/></div>
+              </div>
+            </div>
+            <div class="cd-btns">
+              <button type="button" class="hw-btn" id="cdOpenBtn">⏏ OPEN/CLOSE</button>
+              <button type="button" class="hw-btn" id="cdPrevBtn">⏮</button>
+              <button type="button" class="hw-btn" id="cdPlayBtn">▶ / ⏸</button>
+              <button type="button" class="hw-btn" id="cdStopBtn">■</button>
+              <button type="button" class="hw-btn" id="cdNextBtn">⏭</button>
+            </div>
+            <div style="font-size:10px;opacity:.68;font-family:var(--mono);text-align:center">${escHtml(L("遥控器直选曲"))}</div>
+            <div class="cd-remote" id="cdRemote">${remoteBtns}</div>
+          </div>
+          ${rackHtml}
+        </div>
+      </div>`;
+  } else {
+    const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+    const em = it ? catMeta.emojis[hash(it.sc || "") % catMeta.emojis.length] : "🎵";
+    const screenBody = dapMenuMode
+      ? `<div class="dap-slist" id="dapList">${r.items.map((x, i) => `<div class="${i === dapHighlight ? "on" : ""}"><span>${escHtml(itemTitle(x))}</span><span>›</span></div>`).join("")}</div>`
+      : `<div class="dap-now">
+          <div class="dap-art">${it?.poster ? `<img src="${escHtml(it.poster)}" alt=""/>` : em}</div>
+          <div class="dap-meta">
+            <b>${it ? escHtml(itemTitle(it)) : escHtml(L("请旋转滚轮选歌"))}</b>
+            <small>${it ? escHtml(itemCreator(it)) : ""}</small>
+            <small style="margin-top:4px;opacity:.65">${it ? escHtml(L(regionLabel(it.region))) : ""}</small>
+          </div>
+        </div>
+        <div class="dap-prog-wrap">
+          <div class="dap-prog"><i id="dapFill"></i></div>
+          <div class="dap-times"><span id="dapTimeCur">0:00</span><span id="dapTimeRem">-0:30</span></div>
+        </div>`;
+    deck.innerHTML = `
+      <div class="hw-shell hw-dap">
+        <div class="hw-grid">
+          <div class="dap-device">
+            <div class="dap-screen" id="dapScreen">
+              <div class="dap-sbar"><span>${escHtml(L(dapMenuMode ? "歌曲列表" : "正在播放"))}</span><span>1000+ · 🔋</span></div>
+              ${screenBody}
+            </div>
+            <div class="dap-wheel" id="dapWheel" title="${escHtml(L("在圆环上顺/逆时针拖拽旋转选歌"))}">
+              <button type="button" class="dw-btn dw-menu" id="dapMenuBtn">MENU</button>
+              <button type="button" class="dw-btn dw-prev" id="dapPrevBtn">⏮</button>
+              <button type="button" class="dw-btn dw-next" id="dapNextBtn">⏭</button>
+              <button type="button" class="dw-btn dw-play" id="dapPlayBtn">▶⏸</button>
+              <button type="button" class="dw-center" id="dapCenterBtn" aria-label="确认"></button>
+            </div>
+          </div>
+          ${rackHtml}
+        </div>
+      </div>`;
+  }
+
+  bindPlayerEvents();
+  syncHardwareVisuals();
+}
+
+function bindPlayerEvents() {
+  const r = ROUNDS[S.round]; if (!r) return;
+
+  // Common track rack events
+  document.querySelectorAll("#trackRack .titem").forEach(btn => {
+    btn.onclick = () => selectTrack(Number(btn.dataset.idx), true);
+  });
+  document.querySelectorAll("[data-trailer]").forEach(btn => {
+    btn.onclick = (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.trailer);
+      sel = idx;
+      syncHardwareVisuals();
+      upd();
+      openTrailer(r.items[idx], r.y);
+    };
+  });
+
+  if (activePlayer === "phono") {
+    const crank = $("phonoCrank");
+    if (crank) {
+      let dragging = false, lastA = 0;
+      const getAngle = (e) => {
+        const rc = crank.getBoundingClientRect();
+        return Math.atan2(e.clientY - (rc.top + rc.height / 2), e.clientX - (rc.left + rc.width / 2)) * (180 / Math.PI);
+      };
+      crank.onpointerdown = (e) => {
+        dragging = true; phonoHoldWind = true; lastA = getAngle(e); crank.setPointerCapture(e.pointerId);
+        if (sel != null && au.paused && curCat === "music") playCurrentTrack(r.items[sel], true);
+      };
+      crank.onpointermove = (e) => {
+        if (!dragging) return;
+        const a = getAngle(e);
+        let delta = a - lastA;
+        if (delta > 180) delta -= 360;
+        if (delta < -180) delta += 360;
+        lastA = a;
+        phonoAngle = (phonoAngle + delta + 360) % 360;
+        phonoRpm = clamp(phonoRpm + Math.abs(delta) * 0.45, 0, 88);
+        const arm = $("phonoCrankArm"); if (arm) arm.style.transform = `rotate(${phonoAngle}deg)`;
+        if (Math.abs(phonoAngle - phonoLastTickAngle) > 45) { phonoLastTickAngle = phonoAngle; playFoley("crank"); }
+      };
+      const endDrag = () => { dragging = false; phonoHoldWind = false; };
+      crank.onpointerup = endDrag;
+      crank.onpointercancel = endDrag;
+    }
+    $("phonoPlayBtn").onclick = () => { if (sel == null) selectTrack(0, true); else togglePlayPause(); };
+    $("phonoWindBtn").onclick = () => { phonoAutoWind = !phonoAutoWind; if (phonoAutoWind) phonoRpm = 60; syncHardwareVisuals(); };
+  } else if (activePlayer === "radio") {
+    $("radioPowerBtn").onclick = () => {
+      radioOn = !radioOn;
+      playFoley("switch");
+      if (!radioOn) { au.pause(); stopAmbient(); }
+      else if (sel != null && curCat === "music") playCurrentTrack(r.items[sel], true);
+      renderPlayerDeck();
+    };
+    $("radioPlayBtn").onclick = () => { if (sel == null) selectTrack(0, true); else togglePlayPause(); };
+    document.querySelectorAll(".radio-pip").forEach(p => {
+      p.onclick = (e) => { e.stopPropagation(); selectTrack(Number(p.dataset.pip), true); };
+    });
+    const scale = $("radioScale");
+    if (scale) {
+      let dragging = false;
+      const setByClientX = (x) => {
+        const rc = scale.getBoundingClientRect();
+        const t = clamp((x - rc.left) / rc.width, 0, 1);
+        radioFreq = 530 + t * (1620 - 530);
+        applyRadioAudio();
+      };
+      scale.onpointerdown = (e) => { dragging = true; scale.setPointerCapture(e.pointerId); setByClientX(e.clientX); };
+      scale.onpointermove = (e) => { if (dragging) setByClientX(e.clientX); };
+      scale.onpointerup = () => { dragging = false; };
+      scale.onpointercancel = () => { dragging = false; };
+    }
+    const knob = $("radioKnob");
+    if (knob) {
+      let dragging = false, lastA = 0;
+      const ang = (e) => {
+        const rc = knob.getBoundingClientRect();
+        return Math.atan2(e.clientY - (rc.top + rc.height / 2), e.clientX - (rc.left + rc.width / 2)) * (180 / Math.PI);
+      };
+      knob.onpointerdown = (e) => { dragging = true; lastA = ang(e); knob.setPointerCapture(e.pointerId); };
+      knob.onpointermove = (e) => {
+        if (!dragging) return;
+        const a = ang(e);
+        let d = a - lastA;
+        if (d > 180) d -= 360;
+        if (d < -180) d += 360;
+        lastA = a;
+        radioFreq = clamp(radioFreq + d * 4.5, 530, 1620);
+        applyRadioAudio();
+      };
+      knob.onpointerup = () => { dragging = false; };
+      knob.onpointercancel = () => { dragging = false; };
+    }
+  } else if (activePlayer === "cassette") {
+    $("cassEjectBtn").onclick = () => { cassOpen = !cassOpen; playFoley(cassOpen ? "eject" : "insert"); if (cassOpen) stopAudio(); syncHardwareVisuals(); };
+    $("cassPlayBtn").onclick = () => { cassOpen = false; playFoley("switch"); if (sel == null) selectTrack(0, true); else togglePlayPause(); };
+    $("cassStopBtn").onclick = () => { playFoley("switch"); stopAudio(); };
+    $("cassFfBtn").onclick = () => {
+      if (!au.duration) return;
+      cassMode = "ff"; playFoley("switch"); au.currentTime = Math.min(au.duration - 0.5, au.currentTime + 4);
+      syncHardwareVisuals(); setTimeout(() => { cassMode = au.paused ? "stop" : "play"; syncHardwareVisuals(); }, 320);
+    };
+    $("cassRewBtn").onclick = () => {
+      if (!au.duration) return;
+      cassMode = "rew"; playFoley("switch"); au.currentTime = Math.max(0, au.currentTime - 4);
+      syncHardwareVisuals(); setTimeout(() => { cassMode = au.paused ? "stop" : "play"; syncHardwareVisuals(); }, 320);
+    };
+  } else if (activePlayer === "cd") {
+    $("cdOpenBtn").onclick = () => { cdOpen = !cdOpen; playFoley("cdTray"); if (cdOpen) { au.pause(); stopPlaybackEngines(); } syncHardwareVisuals(); };
+    $("cdPlayBtn").onclick = () => { cdOpen = false; if (sel == null) selectTrack(0, true); else togglePlayPause(); };
+    $("cdStopBtn").onclick = () => { playFoley("switch"); stopAudio(); };
+    $("cdPrevBtn").onclick = () => selectTrack(((sel ?? 0) - 1 + r.items.length) % r.items.length, true);
+    $("cdNextBtn").onclick = () => selectTrack(((sel ?? -1) + 1) % r.items.length, true);
+    document.querySelectorAll(".cd-rkey").forEach(k => {
+      k.onclick = () => selectTrack(Number(k.dataset.cdnum), true);
+    });
+  } else if (activePlayer === "dap") {
+    $("dapMenuBtn").onclick = () => { dapMenuMode = !dapMenuMode; dapHighlight = sel ?? 0; playFoley("wheelTick"); renderPlayerDeck(); };
+    $("dapPrevBtn").onclick = () => selectTrack(((sel ?? 0) - 1 + r.items.length) % r.items.length, true);
+    $("dapNextBtn").onclick = () => selectTrack(((sel ?? -1) + 1) % r.items.length, true);
+    $("dapPlayBtn").onclick = () => { if (sel == null) selectTrack(0, true); else togglePlayPause(); };
+    $("dapCenterBtn").onclick = () => {
+      if (dapMenuMode) { selectTrack(dapHighlight, true); }
+      else { if (sel == null) selectTrack(0, true); else togglePlayPause(); }
+    };
+    const wheel = $("dapWheel");
+    if (wheel) {
+      let dragging = false, lastA = 0;
+      const ang = (e) => {
+        const rc = wheel.getBoundingClientRect();
+        return Math.atan2(e.clientY - (rc.top + rc.height / 2), e.clientX - (rc.left + rc.width / 2)) * (180 / Math.PI);
+      };
+      wheel.onpointerdown = (e) => {
+        if (e.target.closest("button")) return;
+        dragging = true; lastA = ang(e); dapStepAccum = 0; wheel.setPointerCapture(e.pointerId);
+      };
+      wheel.onpointermove = (e) => {
+        if (!dragging) return;
+        const a = ang(e);
+        let d = a - lastA;
+        if (d > 180) d -= 360;
+        if (d < -180) d += 360;
+        lastA = a;
+        dapStepAccum += d;
+        if (Math.abs(dapStepAccum) >= 34) {
+          const step = dapStepAccum > 0 ? 1 : -1;
+          dapStepAccum = 0;
+          dapHighlight = (dapHighlight + step + r.items.length) % r.items.length;
+          if (!dapMenuMode) { dapMenuMode = true; renderPlayerDeck(); }
+          else syncHardwareVisuals();
+          playFoley("wheelTick");
+        }
+      };
+      wheel.onpointerup = () => { dragging = false; };
+      wheel.onpointercancel = () => { dragging = false; };
+    }
+  }
+}
+
+/* ============================================================
+   Navigation, Stage, Wizard, Result, Duel & Share Poster
+   ============================================================ */
+function renderEraBar() {
+  const bar = $("eraBar"); if (!bar) return;
+  bar.innerHTML =
+    `<button type="button" class="era-chip ${playerPref === "auto" ? "on" : ""}" data-p="auto">${escHtml(L("自动按年代"))}</button>` +
+    PLAYERS.map(p => `<button type="button" class="era-chip ${playerPref === p.id ? "on" : ""}" data-p="${p.id}" title="${escHtml(L(p.name))} (${p.era})">${p.icon} ${p.era}</button>`).join("");
+  bar.querySelectorAll("[data-p]").forEach(b => {
+    b.onclick = () => {
+      playerPref = b.dataset.p;
+      ls("so_player", playerPref);
+      const r = ROUNDS[S.round];
+      const nextP = playerForYear(r?.y);
+      const wasPlaying = !au.paused;
+      activePlayer = nextP;
+      playFoley("switch");
+      renderPlayerDeck();
+      if (wasPlaying) startEraEngine();
+      else stopPlaybackEngines();
+    };
+  });
 }
 
 function renderNav() {
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const catName = L(catMeta.sc);
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
+  document.body.dataset.player = activePlayer;
 
-  document.body.dataset.design = design;
-
-  const rankBtn = $("rankBtn"), dmNavBtn = $("dmNavBtn"), langBtn = $("langBtn"), muteBtn = $("muteBtn");
-  if (rankBtn) { rankBtn.textContent = "🏆"; rankBtn.title = L("榜单"); rankBtn.setAttribute("aria-label", L("榜单")); }
-  if (dmNavBtn) { dmNavBtn.textContent = "⚔️"; dmNavBtn.title = L("决斗"); dmNavBtn.setAttribute("aria-label", L("决斗")); }
+  const btns = [
+    ["homeBtn", "🏠", "切换分类 / 播放器"],
+    ["rankBtn", "🏆", "榜单"],
+    ["dmNavBtn", "⚔️", "决斗"],
+    ["muteBtn", muted ? "🔇" : "🔊", muted ? "开启声音" : "静音"]
+  ];
+  btns.forEach(([id, icon, tip]) => {
+    const el = $(id);
+    if (el) { el.textContent = icon; el.title = L(tip); el.setAttribute("aria-label", L(tip)); }
+  });
+  const langBtn = $("langBtn");
   if (langBtn) {
     langBtn.textContent = uiLang === "tw" ? "简" : "繁";
     langBtn.title = L(uiLang === "tw" ? "切换简体" : "切换繁体");
   }
-  if (muteBtn) { muteBtn.textContent = muted ? "🔇" : "🔊"; muteBtn.title = L(muted ? "开启声音" : "静音"); }
-
-  document.title = L("只能留一个") + " · " + catName + ` ${eraMeta[3]}–${eraMeta[4]}`;
+  document.title = L("只能留一个") + " · " + L(catMeta.sc) + ` ${eraMeta[3]}–${eraMeta[4]}`;
   document.documentElement.lang = uiLang === "tw" ? "zh-Hant" : "zh-CN";
 }
 
+function showTriviaFOR_helper(it, year) { showTriviaFor(it, year); }
+function showTriviaFor(it, year) {
+  const box = $("triviaBox"); if (!it) { box.hidden = true; return; }
+  box.hidden = false;
+  let battleHtml = "";
+  if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && FRIEND_BATTLE.picks[year]) {
+    const fid = FRIEND_BATTLE.picks[year], fItem = ITEMS_BY_ID[fid];
+    if (fItem) {
+      const same = fid === it.id;
+      battleHtml = `<div style="margin-bottom:6px;padding:6px 10px;border-radius:8px;background:${same ? "rgba(16,185,129,.18)" : "rgba(244,63,94,.18)"};font-weight:700;font-size:12.5px">
+        ${same ? `🤝 ${escHtml(L("默契！好友这一年也留了"))}《${escHtml(itemTitle(fItem))}》` : `💥 ${escHtml(L("分歧！好友这一年选的是"))}《${escHtml(itemTitle(fItem))}》`}
+      </div>`;
+    }
+  }
+  if (TRIVIA[it.id]) box.innerHTML = `${battleHtml}<div class="tb-head">💡 ${escHtml(L("作品冷知识"))} · 《${escHtml(itemTitle(it))}》</div><div>${escHtml(L(TRIVIA[it.id]))}</div>`;
+  else box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${escHtml(itemTitle(it))}》(${escHtml(year)})</div><div style="opacity:.8">${escHtml(itemCreator(it))}</div>`;
+}
+
 function upd() {
-  const r = ROUNDS[S.round], T = THEMES[design];
+  const r = ROUNDS[S.round];
   const pickedIdx = getPickedIndex(r);
   if (pausedAfterVote) {
     $("saveBtn").disabled = false;
@@ -722,314 +1128,157 @@ function upd() {
       : (S.round + 1 >= ROUNDS.length ? ("🏆 " + L("查看全部结果")) : ("➡️ " + L("继续下一年")));
     return;
   }
-  $("saveBtn").textContent = (design === "c" ? "🔏 " : "💾 ") + L(T.confirm);
+  $("saveBtn").textContent = "💾 " + L("留下这一年");
   $("saveBtn").disabled = !(r && sel != null && !saving);
 }
 
-let playRenderToken = 0;
-async function renderPlay(instant) {
+async function renderPlay() {
   const myToken = ++playRenderToken;
-  timers.forEach(clearTimeout); timers = [];
-  clearTimeout(seqSkipTimer);
-  const keepSel = sel; sel = null; revealed = 0;
   const r = ROUNDS[S.round];
   $("triviaBox").hidden = true;
-  $("seqBanner").hidden = true;
-  if (!r) { $("grid").innerHTML = `<div class="note">${escHtml(L("当前设定下暂无作品，请刷新页面重新选择玩法。"))}</div>`; return; }
+  if (!r) { $("playerDeck").innerHTML = `<div class="note">${escHtml(L("当前设定下暂无作品，请点左侧 🏠 重新选择。"))}</div>`; return; }
 
   await fetchYearVotes(curCat, r.y);
   if (myToken !== playRenderToken || view !== "play") return;
+
+  activePlayer = playerForYear(r.y);
   const pickedIdx = getPickedIndex(r);
-  const showVotes = pickedIdx != null;
-  const totalVotes = r.items.reduce((s, it) => s + (votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0), 0);
+  if (sel == null) sel = pickedIdx != null ? pickedIdx : 0;
+  dapHighlight = sel;
+  radioFreq = stationFreqForIndex(sel, r.items.length);
+  radioTuneQ = 1;
+  revealedAll = pickedIdx != null;
+  cassOpen = false; cdOpen = false; cdReading = false; dapMenuMode = false;
 
-  $("yvert").textContent = cnYear(r.y);
-  $("year").textContent = r.y;
+  $("yearVert").textContent = cnYear(r.y);
+  $("yearText").textContent = r.y;
+  renderEraBar();
+  renderNav();
+  renderPlayerDeck();
 
-  const g = $("grid"); g.innerHTML = "";
-  const wizardOpen = !$("wizardOverlay").hidden;
-  const isSeqMusic = curCat === "music" && !showVotes && !instant && !wizardOpen;
-
-  r.items.forEach((it, i) => {
-    const el = buildCard(it, i, "round", r.y, totalVotes, showVotes);
-    if (isSeqMusic) el.hidden = true;
-    g.appendChild(el);
-    if (!isSeqMusic) {
-      if (instant) { el.classList.add("show"); revealed++; }
-      else timers.push(setTimeout(() => { el.classList.add("show"); revealed++; upd(); }, 55 * (i + 1)));
-    }
-  });
-
-  if (keepSel != null && keepSel < r.items.length) sel = keepSel;
-  else if (pickedIdx != null && pickedIdx < r.items.length) sel = pickedIdx;
-  if (sel != null && !isSeqMusic) [...g.children].forEach((c, j) => c.classList.toggle("sel", j === sel));
-  if (showVotes && sel != null && r.items[sel]) showTriviaFor(r.items[sel], r.y);
-
-  $("fastBtn").textContent = L("⏩ 快进揭晓");
+  if (pickedIdx != null && r.items[sel]) showTriviaFor(r.items[sel], r.y);
+  $("fastBtn").textContent = L("👁 全部揭晓");
   $("newBtn").textContent = L("🔄 重置");
-
   upd();
-
-  if (isSeqMusic) {
-    seqActive = true;
-    runMusicSequenceStep(0);
-  }
 }
 
 function computeDecadeTitle(list) {
-  const regCount = Object.create(null);
-  const genCount = Object.create(null);
-  list.forEach(p => {
-    if (p.s.region) regCount[p.s.region] = (regCount[p.s.region] || 0) + 1;
-    if (p.s.genre) genCount[p.s.genre] = (genCount[p.s.genre] || 0) + 1;
-  });
+  const regCount = Object.create(null), genCount = Object.create(null);
+  list.forEach(p => { if (p.s.region) regCount[p.s.region] = (regCount[p.s.region] || 0) + 1; if (p.s.genre) genCount[p.s.genre] = (genCount[p.s.genre] || 0) + 1; });
   const n = list.length || 1;
-  const topRegEntry = Object.entries(regCount).sort((a, b) => b[1] - a[1])[0];
+  const topReg = Object.entries(regCount).sort((a, b) => b[1] - a[1])[0];
   let mainTitle = "全能品鉴家";
-  if (topRegEntry && topRegEntry[1] / n >= 0.55) {
-    mainTitle = `${regionLabel(topRegEntry[0])}经典控`;
-  }
+  if (topReg && topReg[1] / n >= 0.55) mainTitle = `${regionLabel(topReg[0])}经典控`;
   const topG = Object.entries(genCount).sort((a, b) => b[1] - a[1])[0]?.[0];
   const gName = (GENRES_BY_CAT[curCat] || []).find(g => g[0] === topG)?.[1] || "";
   return gName && topG !== "all" ? `${mainTitle} · ${gName}` : mainTitle;
 }
 
-function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
-  const titleTag = computeDecadeTitle(decadePicks);
-  const rowsHtml = decadePicks.map(p => `
-    <div class="pickrow" data-hy="${escHtml(p.y)}" style="cursor:pointer;">
-      <div class="y">${escHtml(p.y)}</div>
-      ${p.s.poster ? `<img class="rart loaded" src="${escHtml(p.s.poster)}" alt=""/>` : ""}
-      <div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div>
-      <span class="play" style="font-size:12px;opacity:.7;">${curCat === "music" ? "▶" : "🎬"}</span>
-    </div>
-  `).join("");
-
+function openHalftimeModal(dStart, dEnd, picks) {
+  const tag = computeDecadeTitle(picks);
   openModal(`
-    <h3>☕ ${escHtml(L("中场休息"))} · ${decadeStart}–${decadeEnd} ${escHtml(L("十年结算"))}</h3>
-    <div style="margin:6px 0 12px;padding:10px 14px;border-radius:10px;border:1px solid var(--acc);background:rgba(245,158,11,.1);">
-      <div style="font-size:12px;opacity:.75;">${escHtml(L("本十年你的品味称号"))}</div>
-      <div style="font-size:18px;font-weight:900;color:var(--acc);margin-top:2px;">🏅 ${escHtml(L(titleTag))}</div>
+    <h3>☕ ${escHtml(L("中场休息"))} · ${dStart}–${dEnd}</h3>
+    <div style="margin:6px 0 12px;padding:10px 14px;border-radius:10px;border:1px solid var(--acc);background:rgba(128,128,128,.12)">
+      <div style="font-size:11.5px;opacity:.75">${escHtml(L("本十年品味称号"))}</div>
+      <div style="font-size:18px;font-weight:900;color:var(--acc)">🏅 ${escHtml(L(tag))}</div>
     </div>
-    <div style="max-height:42vh;overflow:auto;">${rowsHtml}</div>
-    <div class="controls" style="justify-content:space-between;margin-bottom:0;">
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn" id="htDmBtn" ${decadePicks.length < 2 ? "disabled" : ""}>⚔️ ${escHtml(L("先打一局十年小死斗"))}</button>
-        <button class="btn" id="htCopyBtn">📋 ${escHtml(L("复制这十年"))}</button>
-      </div>
-      <button class="btn main" id="htNextBtn">${escHtml(L("继续下一十年"))} ➡️</button>
-    </div>
-  `);
-
-  for (const row of $("mbody").querySelectorAll("[data-hy]")) {
-    const p = decadePicks.find(x => x.y === row.dataset.hy);
-    if (!p) continue;
-    row.onclick = () => {
-      if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s, false); }
-      else openTrailer(p.s, p.y);
-    };
-  }
-  $("htNextBtn").onclick = () => { stopAudio(); closeModal(); if (curCat === "music" && view === "play") render(false); };
-  $("htCopyBtn").onclick = () => copyText(`【${L("只能留一个")} · ${decadeStart}–${decadeEnd}】\n🏅 ${L(titleTag)}\n` + decadePicks.map(p => `${p.y} 《${itemTitle(p.s)}》`).join("\n"));
-  $("htDmBtn").onclick = () => {
-    if (decadePicks.length < 2) return;
-    stopAudio(); closeModal();
-    pool = [...decadePicks]; dmTotal = pool.length;
-    view = "dm"; render(false);
-  };
+    <div style="max-height:40vh;overflow:auto">${picks.map(p => `<div class="pickrow" data-hy="${escHtml(p.y)}"><div class="y">${escHtml(p.y)}</div>${p.s.poster ? `<img class="rart loaded" src="${escHtml(p.s.poster)}" alt=""/>` : ""}<div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div></div>`).join("")}</div>
+    <div class="controls" style="justify-content:space-between;margin-bottom:0">
+      <button class="btn" id="htDmBtn" ${picks.length < 2 ? "disabled" : ""}>⚔️ ${escHtml(L("十年小死斗"))}</button>
+      <button class="btn main" id="htNextBtn">${escHtml(L("继续下一代播放器"))} ➡️</button>
+    </div>`);
+  $("htNextBtn").onclick = () => { closeModal(); };
+  $("htDmBtn").onclick = () => { if (picks.length < 2) return; stopAudio(); closeModal(); pool = [...picks]; dmTotal = pool.length; view = "dm"; render(); };
 }
 
 function advanceRound() {
   const finishedYear = Number(ROUNDS[S.round]?.y);
-  pausedAfterVote = false;
-  S.round++;
-  persist();
-  stopAudio(); sel = null;
+  pausedAfterVote = false; S.round++; persist(); stopAudio(); sel = null;
   view = S.round >= ROUNDS.length ? "result" : "play";
-  render(false);
-
+  render();
   if (view === "play" && Number.isInteger(finishedYear) && finishedYear % 10 === 9) {
     const dStart = finishedYear - 9;
-    const decadePicks = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
-    if (decadePicks.length >= 1) {
-      stopAudio();
-      setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 220);
-    }
+    const dec = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
+    if (dec.length >= 1) setTimeout(() => openHalftimeModal(dStart, finishedYear, dec), 220);
   }
 }
 
 async function doSave() {
-  const r = ROUNDS[S.round];
-  if (!r) return;
+  const r = ROUNDS[S.round]; if (!r) return;
   const oldIdx = getPickedIndex(r);
-  if (pausedAfterVote && sel === oldIdx) {
-    advanceRound();
-    return;
-  }
+  if (pausedAfterVote && sel === oldIdx) { advanceRound(); return; }
   if (saving || sel == null) return;
-  const chosen = sel, item = r.items[chosen];
+  const item = r.items[sel];
   saving = true; stopAudio(); upd();
-  const cards = [...$("grid").children];
-  cards.forEach(c => { c.hidden = false; c.classList.add("show"); });
-  cards[chosen].classList.add("saved");
-  playSfx("confirm");
-  if (design === "b") { const rc = $("saveBtn").getBoundingClientRect(); burst(rc.left + rc.width / 2, rc.top); }
-
-  const voteOk = await sendVote(curCat, r.y, item, false);
-  S.picks[r.y] = item.id;
-  persist();
-  saving = false;
-  pausedAfterVote = true;
-  if (voteOk) {
-    toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
-  }
-  await renderPlay(true);
-}
-
-function pickList() {
-  return ROUNDS.map(r => {
-    const idx = getPickedIndex(r);
-    return idx != null ? { y: r.y, s: r.items[idx] } : null;
-  }).filter(Boolean);
+  playFoley("confirm");
+  const ok = await sendVote(curCat, r.y, item, false);
+  S.picks[r.y] = item.id; persist();
+  saving = false; pausedAfterVote = true; revealedAll = true;
+  if (ok) toast(L("已留下") + "《" + itemTitle(item) + "》· " + L("点击「继续下一年」进入下一轮"));
+  await renderPlay();
 }
 
 async function computeTasteStats(list) {
   const reg = Object.create(null);
-  list.forEach(p => {
-    const r = p.s.region;
-    if (r) reg[r] = (reg[r] || 0) + 1;
-  });
-  const n = list.length || 1;
-  const regPct = Object.create(null);
-  for (const code of CONFIG?.allowedRegions || Object.keys(reg)) {
-    regPct[code] = Math.round(((reg[code] || 0) / n) * 100);
-  }
-  let syncPct = null;
-  const cl = sb();
+  list.forEach(p => { if (p.s.region) reg[p.s.region] = (reg[p.s.region] || 0) + 1; });
+  const n = list.length || 1, regPct = Object.create(null);
+  for (const code of CONFIG?.allowedRegions || Object.keys(reg)) regPct[code] = Math.round(((reg[code] || 0) / n) * 100);
+  let syncPct = null; const cl = sb();
   if (cl && list.length) {
     try {
-      const years = list.map(p => Number(p.y));
-      const { data } = await cl.from("work_votes").select("year, item_id, save_count").eq("category", curCat).in("year", years);
-      if (data && data.length) {
-        const byYear = {};
-        data.forEach(d => { (byYear[d.year] = byYear[d.year] || []).push(d); });
-        let scoreSum = 0, counted = 0;
+      const { data } = await cl.from("work_votes").select("year, item_id, save_count").eq("category", curCat).in("year", list.map(p => Number(p.y)));
+      if (data?.length) {
+        const byY = {}; data.forEach(d => { (byY[d.year] = byY[d.year] || []).push(d); });
+        let sum = 0, cnt = 0;
         list.forEach(p => {
-          const arr = byYear[Number(p.y)] || [];
-          const maxV = Math.max(0, ...arr.map(x => x.save_count));
-          if (maxV > 0) {
-            const mine = arr.find(x => x.item_id === p.s.id)?.save_count || 0;
-            scoreSum += mine / maxV;
-            counted++;
-          }
+          const arr = byY[Number(p.y)] || [], maxV = Math.max(0, ...arr.map(x => x.save_count));
+          if (maxV > 0) { sum += (arr.find(x => x.item_id === p.s.id)?.save_count || 0) / maxV; cnt++; }
         });
-        if (counted > 0) syncPct = Math.round((scoreSum / counted) * 100);
+        if (cnt > 0) syncPct = Math.round((sum / cnt) * 100);
       }
     } catch {}
   }
-  let syncLabel = "暂无足够全网数据";
-  if (syncPct != null) {
-    if (syncPct >= 80) syncLabel = "全民公约数 · 时代风向标";
-    else if (syncPct >= 50) syncLabel = "雅俗共赏 · 有主见的经典派";
-    else syncLabel = "遗珠猎人 · 独行侠品味";
-  }
+  const syncLabel = syncPct == null ? "暂无足够全网数据" : (syncPct >= 80 ? "全民公约数 · 时代风向标" : (syncPct >= 50 ? "雅俗共赏 · 经典派" : "遗珠猎人 · 独行侠品味"));
   return { regPct, syncPct, syncLabel, title: computeDecadeTitle(list) };
 }
 
 async function renderResult() {
-  const T = THEMES[design], list = pickList();
-  $("rTitle").textContent = L(T.result);
-  $("rNote").textContent = L("已留") + " " + list.length + " / " + ROUNDS.length + " " + L("年") + (curCat === "music" ? " · " + L("点行可试听") : " · " + L("点行可看预告"));
+  const list = pickList();
+  $("rTitle").textContent = L("你的年度档案");
+  $("rNote").textContent = `${L("已留")} ${list.length} / ${ROUNDS.length} ${L("年")}`;
   $("picks").innerHTML = "";
-
   if (list.length) {
     const statBox = document.createElement("div");
-    statBox.style.cssText = "margin:10px 0 16px;padding:14px 16px;border-radius:14px;border:1px solid var(--acc);background:rgba(255,255,255,.03);";
-    statBox.innerHTML = `<div style="font-size:13px;opacity:.75;">${escHtml(L("正在生成你的品味鉴定报告..."))}</div>`;
+    statBox.style.cssText = "margin:10px 0 14px;padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--panel);";
+    statBox.textContent = L("正在生成品味鉴定报告...");
     $("picks").appendChild(statBox);
-
     computeTasteStats(list).then(st => {
-      const regHtml = Object.entries(st.regPct)
-        .filter(([, pct]) => pct > 0)
-        .sort((a, b) => b[1] - a[1])
-        .map(([code, pct]) => `<span>${escHtml(L(regionLabel(code)))} <b>${pct}%</b></span>`)
-        .join("");
-
-      statBox.innerHTML = `
-        <div style="font-size:12px;opacity:.72;">${escHtml(L("专属品味鉴定"))}</div>
-        <div style="font-size:19px;font-weight:900;color:var(--acc);margin:3px 0 10px;">🏅 ${escHtml(L(st.title))}</div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px;">${regHtml}</div>
-        <div style="margin-top:8px;font-size:13px;">
-          🌍 ${escHtml(L("全网大众同步率"))}：<b>${st.syncPct != null ? st.syncPct + "%" : "--"}</b>
-          <span style="opacity:.75;margin-left:6px;">(${escHtml(L(st.syncLabel))})</span>
-        </div>
-      `;
+      const regHtml = Object.entries(st.regPct).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]).map(([c, p]) => `<span>${escHtml(L(regionLabel(c)))} <b>${p}%</b></span>`).join("");
+      statBox.innerHTML = `<div style="font-size:11.5px;opacity:.7">${escHtml(L("专属品味鉴定"))}</div><div style="font-size:19px;font-weight:900;color:var(--acc);margin:3px 0 8px">🏅 ${escHtml(L(st.title))}</div><div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px">${regHtml}</div><div style="margin-top:6px;font-size:13px">🌍 ${escHtml(L("大众同步率"))}：<b>${st.syncPct != null ? st.syncPct + "%" : "--"}</b> <span style="opacity:.7">(${escHtml(L(st.syncLabel))})</span></div>`;
     });
   }
-
   list.forEach(p => {
     const row = document.createElement("div"); row.className = "pickrow";
-    row.innerHTML = `<div class="y">${escHtml(p.y)}</div><img class="rart" alt=""/><div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button><span class="glob"></span>`;
-    const img = row.querySelector(".rart");
-    if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
-    row.onclick = () => { if (curCat === "music") { if (playingEl === row) stopAudio(); else playSong(row, p.s, false); } else openTrailer(p.s, p.y); };
+    row.innerHTML = `<div class="y">${escHtml(p.y)}</div>${p.s.poster ? `<img class="rart loaded" src="${escHtml(p.s.poster)}" alt=""/>` : ""}<div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div><button class="play">${curCat === "music" ? "▶" : "🎬"}</button>`;
+    row.onclick = () => { if (curCat === "music") playCurrentTrack(p.s, true); else openTrailer(p.s, p.y); };
     $("picks").appendChild(row);
   });
-  if (!list.length) $("picks").innerHTML = `<div class="note">${escHtml(L("还没有留下任何作品。"))}</div>`;
   $("shareBtn").textContent = L("📋 复制分享文本");
   $("posterBtn").textContent = L("📥 生成 9:16 鉴定海报");
-  $("dmBtn").textContent = L("⚔️ 决斗模式");
-  $("dmBtn").disabled = list.length < 2;
+  $("dmBtn").textContent = L("⚔️ 决斗模式"); $("dmBtn").disabled = list.length < 2;
   $("againBtn").textContent = L("🔄 重新挑战");
-
-  let backToPlayBtn = $("backToPlayBtn");
-  if (!backToPlayBtn) {
-    backToPlayBtn = document.createElement("button");
-    backToPlayBtn.id = "backToPlayBtn"; backToPlayBtn.className = "btn";
-    $("againBtn").insertAdjacentElement("beforebegin", backToPlayBtn);
-  }
-  backToPlayBtn.textContent = "↩ " + L("返回年份修改");
-  backToPlayBtn.onclick = () => {
-    stopAudio();
-    S.round = Math.max(0, ROUNDS.length - 1);
-    persist();
-    view = "play";
-    render(false);
-  };
-
   let bBtn = $("battleLinkBtn");
-  if (!bBtn) {
-    bBtn = document.createElement("button");
-    bBtn.id = "battleLinkBtn"; bBtn.className = "btn";
-    $("shareBtn").insertAdjacentElement("afterend", bBtn);
-  }
-  bBtn.textContent = "⚔️ " + L("发起好友 Battle 链接");
-  bBtn.onclick = () => {
-    if (!list.length) { toast(L("请先至少选 1 年再发起挑战")); return; }
-    copyText(`【${L("只能留一个")} · 1980–2026】${L("我刚选完我的华语经典，敢来测测我们的品味默契度吗？")}\n${buildBattleUrl()}`);
-  };
-
+  if (!bBtn) { bBtn = document.createElement("button"); bBtn.id = "battleLinkBtn"; bBtn.className = "btn"; $("shareBtn").insertAdjacentElement("afterend", bBtn); }
+  bBtn.textContent = "⚔️ " + L("发起好友 Battle");
+  bBtn.onclick = () => { if (!list.length) return; copyText(`【${L("只能留一个")}】${L("敢来测测我们的品味默契度吗？")}\n${buildBattleUrl()}`); };
   if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && list.length) {
-    let matched = 0, compared = 0;
-    list.forEach(p => {
-      if (FRIEND_BATTLE.picks[p.y]) {
-        compared++;
-        if (FRIEND_BATTLE.picks[p.y] === p.s.id) matched++;
-      }
-    });
-    if (compared > 0) {
-      const rate = Math.round((matched / compared) * 100);
-      const verdict = rate >= 70 ? "灵魂知己！品味几乎一模一样" : (rate >= 40 ? "君子和而不同 · 偶尔也会拌嘴" : "平行宇宙损友 · 审美完全相反！");
-      const bCard = document.createElement("div");
-      bCard.style.cssText = "margin:0 0 16px;padding:14px 16px;border-radius:14px;border:2px solid var(--acc2);background:rgba(244,63,94,.08);";
-      bCard.innerHTML = `
-        <div style="font-size:12px;opacity:.75;">⚔️ ${escHtml(L("好友隔空 Battle 战果"))}</div>
-        <div style="font-size:20px;font-weight:900;color:var(--acc2);margin:4px 0;">${escHtml(L("默契度"))} ${rate}% (${matched}/${compared} ${escHtml(L("年一致"))})</div>
-        <div style="font-size:13.5px;margin-bottom:8px;">${escHtml(L(verdict))}</div>
-        <button class="btn" id="copyBattleResBtn" style="padding:7px 12px;font-size:12.5px;">📋 ${escHtml(L("复制战果回复好友"))}</button>
-      `;
-      $("picks").prepend(bCard);
-      $("copyBattleResBtn").onclick = () => copyText(`【${L("只能留一个")} Battle 战报】我和你的品味默契度是 ${rate}%（${matched}/${compared} 年一致）——${L(verdict)}！`);
+    let m = 0, c = 0; list.forEach(p => { if (FRIEND_BATTLE.picks[p.y]) { c++; if (FRIEND_BATTLE.picks[p.y] === p.s.id) m++; } });
+    if (c > 0) {
+      const rate = Math.round((m / c) * 100);
+      const card = document.createElement("div");
+      card.style.cssText = "margin:0 0 12px;padding:12px 14px;border-radius:12px;border:2px solid var(--acc2);background:var(--panel);";
+      card.innerHTML = `<b>⚔️ ${escHtml(L("好友 Battle 默契度"))}：${rate}% (${m}/${c})</b>`;
+      $("picks").prepend(card);
     }
   }
 }
@@ -1037,536 +1286,250 @@ async function renderResult() {
 function renderDM() {
   dmLock = false;
   if (!dmTotal || pool.length > dmTotal) dmTotal = pool.length;
-  const doneMatches = dmTotal - pool.length;
-  const totalMatches = Math.max(1, dmTotal - 1);
-  let stageText = "⚔️ 淘汰赛";
-  if (pool.length === 2) stageText = "👑 终极总决赛";
-  else if (pool.length <= 4) stageText = "⚡ 半决赛";
-  else if (pool.length <= 8) stageText = "🔥 八强争夺战";
-
-  $("dmTitle").textContent = `${L("决斗模式")} · ${L(stageText)}`;
-  $("dmNote").innerHTML = `${escHtml(L("第"))} ${doneMatches + 1} / ${totalMatches} ${escHtml(L("场对决"))} · ${escHtml(L("还剩"))} ${pool.length} ${escHtml(L("个"))}<div class="vbar" style="max-width:340px;margin-top:8px;"><div class="vtrack"><div class="vfill" style="width:${Math.round((doneMatches / totalMatches) * 100)}%"></div></div></div>`;
-  $("dmVs").textContent = L(THEMES[design].vs);
+  const done = dmTotal - pool.length, tot = Math.max(1, dmTotal - 1);
+  $("dmTitle").textContent = `${L("决斗模式")} · ${L(pool.length === 2 ? "终极总决赛" : pool.length <= 4 ? "半决赛" : "淘汰赛")}`;
+  $("dmNote").textContent = `${L("第")} ${done + 1} / ${tot} ${L("场")} · ${L("还剩")} ${pool.length}`;
+  $("dmVs").textContent = L("VS · 点谁谁留");
   const g = $("dmGrid"); g.innerHTML = "";
-  const n = pool.length;
-  let i = Math.floor(Math.random() * n), j = Math.floor(Math.random() * (n - 1));
+  let i = Math.floor(Math.random() * pool.length), j = Math.floor(Math.random() * (pool.length - 1));
   if (j >= i) j++;
   [i, j].forEach(k => {
-    const el = buildCard(pool[k].s, k, "dm", pool[k].y, 0, false);
-    el.classList.add("show");
+    const p = pool[k], el = document.createElement("div"); el.className = "dm-card";
+    el.innerHTML = `<div class="dm-cov">${p.s.poster ? `<img src="${escHtml(p.s.poster)}" alt=""/>` : "🎵"}</div><div class="dm-meta"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(p.y)} · ${escHtml(itemCreator(p.s))}</small></div>`;
     el.onclick = () => {
-      if (dmLock) return; dmLock = true; stopAudio();
-      playSfx("confirm");
+      if (dmLock) return; dmLock = true; stopAudio(); playFoley("confirm");
       const other = k === i ? j : i;
       el.classList.add("win"); g.children[k === i ? 1 : 0].classList.add("lose");
-      setTimeout(() => {
-        pool.splice(other, 1);
-        if (pool.length <= 1) { dmTotal = 0; view = "champ"; render(false); } else renderDM();
-      }, 340);
+      setTimeout(() => { pool.splice(other, 1); if (pool.length <= 1) { dmTotal = 0; view = "champ"; render(); } else renderDM(); }, 340);
     };
     g.appendChild(el);
   });
 }
 
 async function renderChamp() {
-  const T = THEMES[design]; $("cup").textContent = T.champ; $("champTitle").textContent = L("唯一的幸存者");
+  $("cup").textContent = "🏆"; $("champTitle").textContent = L("唯一的幸存者");
   const p = pool[0]; dmChampion = p;
   if (p) {
-    playSfx("win");
+    playFoley("win");
     await sendVote(curCat, p.y, p.s, true);
-    $("champCard").innerHTML = `<div class="pickrow"><div class="y">${escHtml(p.y)}</div><img class="rart" alt=""/><div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div></div>`;
-    const img = $("champCard").querySelector(".rart");
-    if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
-    if (design === "b") burst(innerWidth / 2, innerHeight / 2);
-  } else $("champCard").innerHTML = "";
+    $("champCard").innerHTML = `<div class="pickrow"><div class="y">${escHtml(p.y)}</div>${p.s.poster ? `<img class="rart loaded" src="${escHtml(p.s.poster)}" alt=""/>` : ""}<div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div></div>`;
+  }
   $("champPosterBtn").textContent = L("📥 导出冠军海报 (PNG)");
-  $("backBtn").textContent = S.round < ROUNDS.length ? L("↩ 继续下一十年") : L("↩ 返回名单");
+  $("backBtn").textContent = S.round < ROUNDS.length ? L("↩ 继续挑战") : L("↩ 返回名单");
   $("dmAgainBtn").textContent = L("⚔️ 再来一次");
 }
 
-function render(instant) {
+function render() {
   renderNav();
   for (const v of ["play", "result", "dm", "champ"]) $(v).hidden = (v !== view);
-  if (view === "play") renderPlay(instant);
+  if (view === "play") renderPlay();
   else if (view === "result") renderResult();
   else if (view === "dm") renderDM();
   else renderChamp();
 }
 
-let _drawWizRef = null;
-let showRailHint = null;
-function openWizard(battleMode = false) {
-  stopAudio();
-  const rail = $("sideRail"); if (rail) rail.hidden = true;
-  const ov = $("wizardOverlay");
-  ov.classList.remove("exiting");
-  ov.hidden = false;
-  $("stage").classList.add("entering");
-
-  let tmpCat = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
-  let tmpEra = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.era : fEra;
-  let tmpGenre = battleMode && FRIEND_BATTLE ? "all" : fGenre;
-  if (!(GENRES_BY_CAT[tmpCat] || []).some(g => g[0] === tmpGenre)) tmpGenre = "all";
-
-  function drawWiz() {
-    document.body.dataset.design = design;
-    const T = THEMES[design];
-    const themeBtns = Object.keys(THEMES).map(k =>
-      `<button class="tbtn ${k === design ? "on" : ""}" data-wt="${k}"><i style="background:${THEMES[k].dot}"></i>${escHtml(L(THEMES[k].label))}</button>`
-    ).join("");
-
-    const catCards = CATS.map(c => `
-      <button class="wopt ${c.id === tmpCat ? "on" : ""}" data-wc="${c.id}">
-        <b>${c.icon} ${escHtml(L(c.sc))}</b>
-        <small>${escHtml(L(c.desc))}</small>
-      </button>
-    `).join("");
-
-    const genreChips = (GENRES_BY_CAT[tmpCat] || []).map(([k, n]) =>
-      `<button class="fchip ${k === tmpGenre ? "on" : ""}" data-wg="${k}">${escHtml(L(n))}</button>`
-    ).join("");
-
-    const eraCards = ERAS.map(([k, name, desc]) => `
-      <button class="wopt ${k === tmpEra ? "on" : ""}" data-we="${k}">
-        <b>${escHtml(L(name))}</b>
-        <small>${escHtml(L(desc))}</small>
-      </button>
-    `).join("");
-
-    let battleNote = "";
-    if (battleMode && FRIEND_BATTLE) {
-      const sample = Object.keys(FRIEND_BATTLE.picks).sort().slice(0, 3).map(y => {
-        const it = ITEMS_BY_ID[FRIEND_BATTLE.picks[y]];
-        return it ? `${escHtml(y)}《${escHtml(itemTitle(it))}》` : "";
-      }).filter(Boolean).join(" · ");
-      battleNote = `<div style="margin-bottom:12px;padding:10px 14px;border-radius:12px;border:1px solid var(--acc);background:rgba(244,63,94,.1);font-size:13px;">
-        ⚔️ <b>${escHtml(L("好友向你发起了品味 Battle！"))}</b><div style="opacity:.85;margin-top:3px;">${escHtml(L("对方选择抢先看"))}：${sample}</div>
-      </div>`;
-    }
-
-    $("wizCard").innerHTML = `
-      <div class="wiz-deco"></div>
-      <div class="wiz-top">
-        <div>
-          <div class="wiz-title">${escHtml(L("只能留一个"))} · 1980–2026</div>
-          <div style="font-size:11px;letter-spacing:3px;opacity:.65;margin-top:4px;">${escHtml(L(T.label))} · ${T.en}</div>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;z-index:2;">
-          ${themeBtns}
-          <button class="mbtn" id="wizLangBtn">${uiLang === "tw" ? "简" : "繁"}</button>
-        </div>
-      </div>
-      <p class="wiz-sub">${escHtml(L(T.tag))}。${escHtml(L("所有分类、流派与年代均在此处选定，进入主页后即刻专注挑战！"))}</p>
-      ${battleNote}
-      <div class="wiz-sec">01 · ${escHtml(L("选择挑战分类"))}</div>
-      <div class="wiz-cats">${catCards}</div>
-      <div class="wiz-sec">02 · ${escHtml(L("筛选流派 / 类型"))}</div>
-      <div class="wiz-genres">${genreChips}</div>
-      <div class="wiz-sec">03 · ${escHtml(L("选择年代跨度（每年随机最多 10 选 1）"))}</div>
-      <div class="wiz-eras">${eraCards}</div>
-      <button class="wiz-go" id="wizGoBtn">✨ ${escHtml(battleMode && FRIEND_BATTLE ? L("接招进入战场") : L("开启华语经典之旅"))} ➡️</button>
-      <div class="tmdb-mini">
-        <a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a>
-        <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>
-      </div>
-    `;
-
-    for (const b of $("wizCard").querySelectorAll("[data-wt]")) b.onclick = () => {
-      design = b.dataset.wt; ls("so_design", design); playSfx("pick"); drawWiz(); renderNav();
-    };
-    $("wizLangBtn").onclick = () => {
-      uiLang = uiLang === "cn" ? "tw" : "cn";
-      ls("so_lang", uiLang); drawWiz(); renderNav();
-    };
-    for (const b of $("wizCard").querySelectorAll("[data-wc]")) b.onclick = () => {
-      tmpCat = b.dataset.wc; tmpGenre = "all"; playSfx("pick");
-      ensureCatalogLoaded(tmpCat);
-      drawWiz();
-    };
-    for (const b of $("wizCard").querySelectorAll("[data-wg]")) b.onclick = () => {
-      tmpGenre = b.dataset.wg; playSfx("pick");
-      $("wizCard").querySelectorAll("[data-wg]").forEach(x => x.classList.toggle("on", x === b));
-    };
-    for (const b of $("wizCard").querySelectorAll("[data-we]")) b.onclick = () => {
-      tmpEra = b.dataset.we; playSfx("pick");
-      $("wizCard").querySelectorAll("[data-we]").forEach(x => x.classList.toggle("on", x === b));
-    };
-    $("wizGoBtn").onclick = async () => {
-      playSfx("confirm");
-      initTurnstile();
-      const rc = $("wizGoBtn").getBoundingClientRect();
-      if (design === "b") burst(rc.left + rc.width / 2, rc.top + rc.height / 2);
-
-      $("wizGoBtn").disabled = true;
-      await ensureCatalogLoaded(tmpCat);
-
-      curCat = tmpCat; fGenre = tmpGenre; fEra = tmpEra;
-      ls("so_cat", curCat); ls("so_genre", fGenre); ls("so_era", fEra);
-
-      if (battleMode && FRIEND_BATTLE) {
-        pausedAfterVote = false;
-        S = { round: 0, picks: {} };
-        persist();
-      } else {
-        S = loadState();
-      }
-      ROUNDS = buildRounds();
-      if (S.round < 0) S.round = 0;
-      sel = null;
-      view = S.round >= ROUNDS.length ? "result" : "play";
-
-      ov.classList.add("exiting");
-      setTimeout(() => {
-        const rail = $("sideRail"); if (rail) rail.hidden = false;
-        if (showRailHint) showRailHint(3500);
-        ov.hidden = true;
-        ov.classList.remove("exiting");
-        $("stage").classList.remove("entering");
-        render(false);
-      }, 520);
-    };
-  }
-  _drawWizRef = drawWiz;
-  drawWiz();
+function openTrailer(it, year) {
+  const qTitle = it.sc || toCn(it.tc || "");
+  const safeKey = /^[A-Za-z0-9_-]{6,20}$/.test(it.trailerKey || "") ? it.trailerKey : "";
+  openModal(`
+    <h3>🎬 ${escHtml(itemTitle(it))} (${escHtml(year)})</h3>
+    ${safeKey ? `<iframe class="tframe" src="https://www.youtube.com/embed/${safeKey}?autoplay=1" allowfullscreen></iframe>` : `<div class="note">${escHtml(L("暂未匹配到内置 YouTube 预告片："))}</div>`}
+    <div class="controls" style="margin-bottom:0">
+      <a class="btn main" href="https://search.bilibili.com/all?keyword=${encodeURIComponent(qTitle + " 预告片")}" target="_blank" rel="noopener noreferrer">📺 ${escHtml(L("B站搜预告"))}</a>
+      <a class="btn" href="https://www.youtube.com/results?search_query=${encodeURIComponent(qTitle + " trailer")}" target="_blank" rel="noopener noreferrer">▶ ${escHtml(L("YouTube 搜预告"))}</a>
+    </div>`);
 }
 
 async function openRankings(tab = curRankTab) {
-  curRankTab = tab;
-  await ensureCatalogLoaded(curCat);
-  const cl = sb();
-  const tabsHtml = `
-    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
-      <button class="fchip ${tab === "save" ? "on" : ""}" data-rtab="save">📊 ${escHtml(L("年度保留总榜"))}</button>
-      <button class="fchip ${tab === "dm" ? "on" : ""}" data-rtab="dm">⚔️ ${escHtml(L("终极死斗冠军榜"))}</button>
-    </div>`;
-
-  const bindTabs = () => {
-    for (const tb of $("mbody").querySelectorAll("[data-rtab]")) tb.onclick = () => openRankings(tb.dataset.rtab);
-  };
-
+  curRankTab = tab; await ensureCatalogLoaded(curCat); const cl = sb();
+  const tabsHtml = `<div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap"><button class="fchip ${tab === "save" ? "on" : ""}" data-rtab="save">📊 ${escHtml(L("年度保留总榜"))}</button><button class="fchip ${tab === "dm" ? "on" : ""}" data-rtab="dm">⚔️ ${escHtml(L("死斗冠军榜"))}</button></div>`;
+  const bindTabs = () => { $("mbody").querySelectorAll("[data-rtab]").forEach(tb => tb.onclick = () => openRankings(tb.dataset.rtab)); };
   if (!cl) { openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("排行榜服务未配置。"))}</div>`); bindTabs(); return; }
-
   const ck = `${curCat}_${tab}`;
-  let data = null;
-  if (rankCache[ck] && Date.now() - rankCache[ck].t < 60000) {
-    data = rankCache[ck].d;
-  } else {
-    openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("正在加载全球真实投票..."))}</div>`);
-    bindTabs();
-
+  let data = rankCache[ck] && Date.now() - rankCache[ck].t < 60000 ? rankCache[ck].d : null;
+  if (!data) {
+    openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("加载中..."))}</div>`); bindTabs();
     let q = cl.from("work_votes").select("*").eq("category", curCat);
-    if (tab === "dm") q = q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).order("save_count", { ascending: false }).limit(25);
-    else q = q.order("save_count", { ascending: false }).limit(25);
-
+    q = tab === "dm" ? q.gt("dm_wins", 0).order("dm_wins", { ascending: false }).limit(25) : q.order("save_count", { ascending: false }).limit(25);
     const res = await q;
     if (res.error) { $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">❌ ${escHtml(res.error.message)}</div>`; bindTabs(); return; }
-    data = res.data || [];
-    rankCache[ck] = { t: Date.now(), d: data };
+    data = res.data || []; rankCache[ck] = { t: Date.now(), d: data };
   }
-
   const rows = data.map((it, idx) => {
     const meta = ITEMS_BY_ID[it.item_id];
     const title = meta ? itemTitle(meta) : L(it.title);
-    const poster = meta?.poster || "";
-    const stat = tab === "dm"
-      ? `🏆 ${it.dm_wins} ${L("冠")} · ${it.save_count} ${L("票")}`
-      : `🌍 ${it.save_count} ${L("票")}${it.dm_wins ? ` · 🏆 ${it.dm_wins}` : ""}`;
-    return `
-      <div class="pickrow" data-rid="${escHtml(it.item_id)}" data-ry="${escHtml(it.year)}" style="cursor:pointer">
-        <div class="y">#${idx + 1} · ${escHtml(it.year)}</div>
-        ${poster ? `<img class="rart loaded" src="${escHtml(poster)}" alt=""/>` : ""}
-        <div class="t"><b>${escHtml(title)}</b><small>${escHtml(L(regionLabel(it.region)))}</small></div>
-        <div class="glob">${escHtml(stat)}</div>
-      </div>`;
+    return `<div class="pickrow" data-rid="${escHtml(it.item_id)}" data-ry="${escHtml(it.year)}"><div class="y">#${idx + 1} · ${escHtml(it.year)}</div>${meta?.poster ? `<img class="rart loaded" src="${escHtml(meta.poster)}" alt=""/>` : ""}<div class="t"><b>${escHtml(title)}</b><small>${escHtml(L(regionLabel(it.region)))}</small></div><div class="glob">${tab === "dm" ? `🏆 ${it.dm_wins} · ${it.save_count}` : `🌍 ${it.save_count}`}</div></div>`;
   }).join("");
-
-  const emptyMsg = tab === "dm" ? L("暂无死斗冠军记录，快去通关一局死斗模式成为首位记录者！") : L("暂无投票，快去投下第一票！");
-  $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}${rows || `<div class="note">${escHtml(emptyMsg)}</div>`}`;
+  $("mbody").innerHTML = `<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}${rows || `<div class="note">${escHtml(L("暂无记录"))}</div>`}`;
   bindTabs();
-
-  for (const row of $("mbody").querySelectorAll("[data-rid]")) {
-    const meta = ITEMS_BY_ID[row.dataset.rid];
-    if (!meta) continue;
-    row.onclick = () => {
-      if (curCat === "music") { seqActive = false; if (playingEl === row) stopAudio(); else playSong(row, meta, false); }
-      else openTrailer(meta, row.dataset.ry);
-    };
-  }
+  $("mbody").querySelectorAll("[data-rid]").forEach(row => {
+    const m = ITEMS_BY_ID[row.dataset.rid]; if (!m) return;
+    row.onclick = () => { if (curCat === "music") playCurrentTrack(m, true); else openTrailer(m, row.dataset.ry); };
+  });
 }
 
 async function exportSharePoster(champ) {
-  const list = pickList();
-  if (!list.length && !champ) { toast(L("请先留下至少 1 部作品再生成海报")); return; }
-  toast(L("正在绘制 9:16 高清鉴定海报..."));
+  const list = pickList(); if (!list.length && !champ) { toast(L("请先留下至少 1 部作品")); return; }
   const stats = await computeTasteStats(list.length ? list : [champ]);
-  const top = champ || list[0];
-
-  const cv = document.createElement("canvas");
-  cv.width = 1080; cv.height = 1920;
-  const ctx = cv.getContext("2d");
-
-  const pal = design === "c"
-    ? { bg1:"#f4efe3", bg2:"#e8dec6", fg:"#26221c", muted:"#7a7060", ac:"#bf2c26", ac2:"#2f6e5d", card:"#fbf7ec", border:"#d8cfbc" }
-    : (design === "b"
-      ? { bg1:"#05060e", bg2:"#120b24", fg:"#e8f0ff", muted:"#8a96bd", ac:"#25e8ff", ac2:"#ff2e97", card:"#0c0f1e", border:"#243056" }
-      : { bg1:"#17110a", bg2:"#271b0f", fg:"#f4e8d2", muted:"#a8977c", ac:"#c9a227", ac2:"#d9482b", card:"#241a10", border:"#453420" });
-
-  const fit = (txt, maxW) => {
-    let s = String(txt || "");
-    while (s.length > 1 && ctx.measureText(s).width > maxW) s = s.slice(0, -1);
-    return s === String(txt || "") ? s : s.slice(0, -1) + "…";
-  };
-
-  const g = ctx.createLinearGradient(0, 0, 1080, 1920);
-  g.addColorStop(0, pal.bg1); g.addColorStop(1, pal.bg2);
+  const top = champ || list[0], cv = document.createElement("canvas");
+  cv.width = 1080; cv.height = 1920; const ctx = cv.getContext("2d");
+  const fit = (t, w) => { let s = String(t || ""); while (s.length > 1 && ctx.measureText(s).width > w) s = s.slice(0, -1); return s === String(t || "") ? s : s.slice(0, -1) + "…"; };
+  const g = ctx.createLinearGradient(0, 0, 1080, 1920); g.addColorStop(0, "#1c140c"); g.addColorStop(1, "#0d0906");
   ctx.fillStyle = g; ctx.fillRect(0, 0, 1080, 1920);
-  ctx.strokeStyle = pal.border; ctx.lineWidth = 4; ctx.strokeRect(36, 36, 1008, 1848);
-
+  ctx.strokeStyle = "#c9963b"; ctx.lineWidth = 4; ctx.strokeRect(36, 36, 1008, 1848);
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const catName = L(catMeta.sc);
-  const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
-
-  ctx.fillStyle = pal.ac; ctx.font = "bold 34px sans-serif";
-  ctx.fillText(`${L("只能留一个")} · ${catName}`, 76, 114);
-  ctx.fillStyle = pal.muted; ctx.font = "26px sans-serif";
-  ctx.fillText(`${L(THEMES[design].label)} · ${eraMeta[3]}–${eraMeta[4]} · 10选1`, 76, 158);
-
-  ctx.fillStyle = pal.card; ctx.strokeStyle = pal.ac; ctx.lineWidth = 3;
-  ctx.fillRect(72, 198, 936, 360); ctx.strokeRect(72, 198, 936, 360);
-  ctx.fillStyle = pal.ac2; ctx.font = "bold 28px sans-serif";
-  ctx.fillText(champ ? `🏆 ${L("终极死斗唯一冠军")}` : `✨ ${L("我的年度代表作")}`, 108, 256);
-
+  ctx.fillStyle = "#d49e47"; ctx.font = "bold 36px sans-serif"; ctx.fillText(`${L("只能留一个")} · ${L(catMeta.sc)}`, 76, 120);
   if (top) {
-    ctx.fillStyle = pal.fg; ctx.font = "bold 56px sans-serif";
-    ctx.fillText(fit(`《${itemTitle(top.s)}》`, 860), 108, 336);
-    ctx.fillStyle = pal.muted; ctx.font = "28px sans-serif";
-    ctx.fillText(fit(`${top.y} · ${itemCreator(top.s)}`, 860), 108, 392);
+    ctx.fillStyle = "#f4ead4"; ctx.font = "bold 56px sans-serif"; ctx.fillText(fit(`《${itemTitle(top.s)}》`, 920), 76, 260);
+    ctx.fillStyle = "#a89476"; ctx.font = "28px sans-serif"; ctx.fillText(fit(`${top.y} · ${itemCreator(top.s)}`, 920), 76, 316);
   }
-  ctx.fillStyle = pal.ac; ctx.font = "bold 32px sans-serif";
-  ctx.fillText(fit(`🏅 ${L("品味称号")}：${L(stats.title)}`, 860), 108, 496);
-
-  ctx.fillStyle = pal.card; ctx.strokeStyle = pal.border; ctx.lineWidth = 2;
-  ctx.fillRect(72, 588, 936, 250); ctx.strokeRect(72, 588, 936, 250);
-  ctx.fillStyle = pal.fg; ctx.font = "bold 30px sans-serif";
-  ctx.fillText(`📊 ${L("文化基因成分")}`, 108, 646);
-
-  const barColors = [pal.ac, pal.ac2, "#10b981"];
-  const topRegions = Object.entries(stats.regPct)
-    .filter(([, pct]) => pct > 0)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 3);
-  topRegions.forEach(([code, pct], idx) => {
-    const x = 108 + idx * 296;
-    ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
-    ctx.fillText(`${L(regionLabel(code))} ${pct}%`, x, 702);
-    ctx.fillStyle = pal.border; ctx.fillRect(x, 718, 250, 14);
-    ctx.fillStyle = barColors[idx % barColors.length]; ctx.fillRect(x, 718, Math.round(250 * pct / 100), 14);
+  ctx.fillStyle = "#d49e47"; ctx.font = "bold 32px sans-serif"; ctx.fillText(fit(`🏅 ${L(stats.title)}`, 920), 76, 400);
+  const topRegs = Object.entries(stats.regPct).filter(([, p]) => p > 0).sort((a, b) => b[1] - a[1]).slice(0, 3);
+  topRegs.forEach(([c, p], idx) => {
+    const x = 76 + idx * 310;
+    ctx.fillStyle = "#a89476"; ctx.font = "24px sans-serif"; ctx.fillText(`${L(regionLabel(c))} ${p}%`, x, 500);
+    ctx.fillStyle = "#3a2e22"; ctx.fillRect(x, 518, 270, 14);
+    ctx.fillStyle = ["#d49e47", "#e0633b", "#28f0c8"][idx]; ctx.fillRect(x, 518, Math.round(270 * p / 100), 14);
   });
-
-  ctx.fillStyle = pal.fg; ctx.font = "bold 28px sans-serif";
-  const syncTxt = stats.syncPct != null ? `${stats.syncPct}%  (${L(stats.syncLabel)})` : L("待更多全网投票解锁");
-  ctx.fillText(`🌍 ${L("大众同步率")}：${fit(syncTxt, 680)}`, 108, 796);
-
-  ctx.fillStyle = pal.ac; ctx.font = "bold 30px sans-serif";
-  ctx.fillText(`📜 ${L("我的保留清单")} (${list.length} ${L("年")})`, 76, 906);
-
   const step = Math.max(1, Math.floor(list.length / 16));
-  const picksShow = list.filter((_, i) => i % step === 0).slice(0, 16);
-  picksShow.forEach((p, idx) => {
-    const col = idx % 2, row = Math.floor(idx / 2);
-    const x = 76 + col * 476, y = 970 + row * 100;
-    ctx.fillStyle = pal.card; ctx.fillRect(x, y - 42, 452, 82);
-    ctx.strokeStyle = pal.border; ctx.strokeRect(x, y - 42, 452, 82);
-    ctx.fillStyle = pal.ac; ctx.font = "bold 24px sans-serif";
-    ctx.fillText(p.y, x + 18, y + 6);
-    ctx.fillStyle = pal.fg; ctx.font = "bold 24px sans-serif";
-    ctx.fillText(fit(`《${itemTitle(p.s)}》`, 330), x + 98, y + 6);
+  list.filter((_, i) => i % step === 0).slice(0, 16).forEach((p, idx) => {
+    const x = 76 + (idx % 2) * 476, y = 640 + Math.floor(idx / 2) * 110;
+    ctx.fillStyle = "#261b12"; ctx.fillRect(x, y - 42, 452, 84);
+    ctx.strokeStyle = "#5c4529"; ctx.strokeRect(x, y - 42, 452, 84);
+    ctx.fillStyle = "#d49e47"; ctx.font = "bold 24px sans-serif"; ctx.fillText(p.y, x + 18, y + 8);
+    ctx.fillStyle = "#f4ead4"; ctx.font = "bold 24px sans-serif"; ctx.fillText(fit(`《${itemTitle(p.s)}》`, 330), x + 98, y + 8);
   });
-
-  ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
-  ctx.fillText(`${L("只能留一个 · 华语经典编年史")}  |  ${location.host}`, 76, 1842);
-
-  const dataUrl = cv.toDataURL("image/png");
-  openModal(`
-    <h3>📥 ${escHtml(L("9:16 竖版鉴定海报已生成"))}</h3>
-    <div class="note">${escHtml(L("手机端请长按下方图片保存到相册，电脑端可点击下方按钮下载："))}</div>
-    <div style="text-align:center;margin:10px 0;">
-      <img src="${dataUrl}" alt="poster" style="max-height:54vh;max-width:100%;border-radius:12px;border:1px solid var(--acc);"/>
-    </div>
-    <div class="controls center" style="margin-bottom:0;">
-      <a class="btn main" href="${dataUrl}" download="saveone-${curCat}-9x16.png">📥 ${escHtml(L("下载高清长图 (PNG)"))}</a>
-    </div>
-  `);
+  const url = cv.toDataURL("image/png");
+  openModal(`<h3>📥 ${escHtml(L("9:16 海报已生成"))}</h3><div style="text-align:center;margin:10px 0"><img src="${url}" style="max-height:54vh;max-width:100%;border-radius:12px" alt="poster"/></div><div class="controls center" style="margin-bottom:0"><a class="btn main" href="${url}" download="saveone-${curCat}.png">📥 ${escHtml(L("下载 PNG"))}</a></div>`);
 }
 
-function fallbackCopy(t) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); toast(L("已复制")); }
-function copyText(t) { navigator.clipboard?.writeText(t).then(() => toast(L("已复制"))).catch(() => fallbackCopy(t)) || fallbackCopy(t); }
+function openWizard(battleMode = false) {
+  stopAudio();
+  const rail = $("sideRail"); if (rail) rail.hidden = true;
+  const ov = $("wizardOverlay"); ov.classList.remove("exiting"); ov.hidden = false;
+  $("stage").classList.add("entering");
+  let tmpCat = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
+  let tmpEra = battleMode && FRIEND_BATTLE ? FRIEND_BATTLE.era : fEra;
+  let tmpGenre = battleMode && FRIEND_BATTLE ? "all" : fGenre;
+  let tmpPlayer = playerPref;
+  if (!(GENRES_BY_CAT[tmpCat] || []).some(g => g[0] === tmpGenre)) tmpGenre = "all";
 
-$("saveBtn").onclick = doSave;
-$("fastBtn").onclick = fastRevealAll;
-$("newBtn").onclick = () => {
-  if (confirm(L("清空本频道进度，重新开始（多于10首的年份会重新随机抽取）？"))) {
-    pausedAfterVote = false; stopAudio();
-    yearRandomCache.clear();
-    S = { round: 0, picks: {} }; persist();
-    ROUNDS = buildRounds(); sel = null; view = "play"; render(false);
+  function drawWiz() {
+    document.body.dataset.player = tmpPlayer === "auto" ? "phono" : tmpPlayer;
+    const pCards =
+      `<button type="button" class="wopt ${tmpPlayer === "auto" ? "on" : ""}" data-wp="auto"><b>⏳ ${escHtml(L("按年代自动进化"))}</b><small>${escHtml(L("80s留声机 → 90s收音机 → 00s磁带机 → 10sCD机 → 20s数字播放器"))}</small></button>` +
+      PLAYERS.map(p => `<button type="button" class="wopt ${tmpPlayer === p.id ? "on" : ""}" data-wp="${p.id}"><b>${p.icon} ${escHtml(L(p.name))} (${p.era})</b><small>${escHtml(L(p.spec))}</small></button>`).join("");
+    $("wizCard").innerHTML = `
+      <div class="wiz-top">
+        <div class="wiz-title">${escHtml(L("只能留一个"))} · 1980–2026</div>
+        <button type="button" class="btn" id="wizLangBtn">${uiLang === "tw" ? "简" : "繁"}</button>
+      </div>
+      <div class="wiz-sec">01 · ${escHtml(L("选择你的播放器体验"))}</div>
+      <div class="wiz-players">${pCards}</div>
+      <div class="wiz-sec">02 · ${escHtml(L("选择挑战分类"))}</div>
+      <div class="wiz-cats">${CATS.map(c => `<button type="button" class="wopt ${c.id === tmpCat ? "on" : ""}" data-wc="${c.id}"><b>${c.icon} ${escHtml(L(c.sc))}</b><small>${escHtml(L(c.desc))}</small></button>`).join("")}</div>
+      <div class="wiz-sec">03 · ${escHtml(L("筛选流派"))}</div>
+      <div class="wiz-genres">${(GENRES_BY_CAT[tmpCat] || []).map(([k, n]) => `<button type="button" class="fchip ${k === tmpGenre ? "on" : ""}" data-wg="${k}">${escHtml(L(n))}</button>`).join("")}</div>
+      <div class="wiz-sec">04 · ${escHtml(L("年代跨度"))}</div>
+      <div class="wiz-eras">${ERAS.map(([k, n, d]) => `<button type="button" class="wopt ${k === tmpEra ? "on" : ""}" data-we="${k}"><b>${escHtml(L(n))}</b><small>${escHtml(L(d))}</small></button>`).join("")}</div>
+      <button type="button" class="wiz-go" id="wizGoBtn">▶ ${escHtml(L("开机进入播放器舞台"))}</button>
+      <div class="tmdb-mini"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener noreferrer" class="tmdb-pill">TMDB</a><span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span></div>`;
+    $("wizLangBtn").onclick = () => { uiLang = uiLang === "cn" ? "tw" : "cn"; ls("so_lang", uiLang); drawWiz(); renderNav(); };
+    $("wizCard").querySelectorAll("[data-wp]").forEach(b => b.onclick = () => { tmpPlayer = b.dataset.wp; playFoley("switch"); drawWiz(); });
+    $("wizCard").querySelectorAll("[data-wc]").forEach(b => b.onclick = () => { tmpCat = b.dataset.wc; tmpGenre = "all"; playFoley("switch"); ensureCatalogLoaded(tmpCat); drawWiz(); });
+    $("wizCard").querySelectorAll("[data-wg]").forEach(b => b.onclick = () => { tmpGenre = b.dataset.wg; playFoley("switch"); drawWiz(); });
+    $("wizCard").querySelectorAll("[data-we]").forEach(b => b.onclick = () => { tmpEra = b.dataset.we; playFoley("switch"); drawWiz(); });
+    $("wizGoBtn").onclick = async () => {
+      playFoley("confirm"); initTurnstile(); $("wizGoBtn").disabled = true;
+      await ensureCatalogLoaded(tmpCat);
+      playerPref = tmpPlayer; curCat = tmpCat; fGenre = tmpGenre; fEra = tmpEra;
+      ls("so_player", playerPref); ls("so_cat", curCat); ls("so_genre", fGenre); ls("so_era", fEra);
+      S = battleMode && FRIEND_BATTLE ? { round: 0, picks: {} } : loadState();
+      if (battleMode && FRIEND_BATTLE) persist();
+      ROUNDS = buildRounds(); if (S.round < 0) S.round = 0;
+      sel = null; view = S.round >= ROUNDS.length ? "result" : "play";
+      ov.classList.add("exiting");
+      setTimeout(() => {
+        if (rail) rail.hidden = false;
+        if (showRailHint) showRailHint(3500);
+        ov.hidden = true; ov.classList.remove("exiting");
+        $("stage").classList.remove("entering");
+        render();
+      }, 420);
+    };
   }
-};
-$("shareBtn").onclick = () => copyText("【" + L("只能留一个") + "】" + L("我的选择：") + "\n" + pickList().map(p => p.y + " 《" + itemTitle(p.s) + "》").join("\n"));
+  _drawWizRef = drawWiz; drawWiz();
+}
+
+function copyText(t) {
+  navigator.clipboard?.writeText(t).then(() => toast(L("已复制"))).catch(() => {
+    const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); document.execCommand("copy"); a.remove(); toast(L("已复制"));
+  });
+}
+
+/* Global bindings */
+$("saveBtn").onclick = doSave;
+$("fastBtn").onclick = () => { revealedAll = true; syncHardwareVisuals(); toast(L("已揭晓本年全部曲目")); };
+$("newBtn").onclick = () => { if (confirm(L("清空当前进度重新开始？"))) { pausedAfterVote = false; stopAudio(); yearRandomCache.clear(); S = { round: 0, picks: {} }; persist(); ROUNDS = buildRounds(); sel = null; view = "play"; render(); } };
+$("shareBtn").onclick = () => copyText(`【${L("只能留一个")}】\n` + pickList().map(p => `${p.y} 《${itemTitle(p.s)}》`).join("\n"));
 $("posterBtn").onclick = () => exportSharePoster(null);
 $("champPosterBtn").onclick = () => exportSharePoster(dmChampion);
-$("againBtn").onclick = () => {
-  pausedAfterVote = false; stopAudio();
-  yearRandomCache.clear();
-  S = { round: 0, picks: {} }; persist();
-  ROUNDS = buildRounds(); sel = null; view = "play"; render(false);
-};
-$("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
-$("dmNavBtn").onclick = () => {
-  const list = pickList();
-  if (list.length < 2) { toast(L("请至少先在 2 个年份留下作品，再开启决斗模式！")); return; }
-  pausedAfterVote = false; stopAudio(); pool = list; dmTotal = pool.length; view = "dm"; render(false);
-};
-$("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(false); };
-$("backBtn").onclick = () => { stopAudio(); view = S.round < ROUNDS.length ? "play" : "result"; render(false); };
+$("againBtn").onclick = () => { pausedAfterVote = false; stopAudio(); yearRandomCache.clear(); S = { round: 0, picks: {} }; persist(); ROUNDS = buildRounds(); sel = null; view = "play"; render(); };
+$("dmBtn").onclick = () => { pausedAfterVote = false; stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(); };
+$("dmNavBtn").onclick = () => { const list = pickList(); if (list.length < 2) { toast(L("请至少留下 2 年作品再开启决斗")); return; } pausedAfterVote = false; stopAudio(); pool = list; dmTotal = pool.length; view = "dm"; render(); };
+$("dmAgainBtn").onclick = () => { stopAudio(); pool = pickList(); dmTotal = pool.length; view = "dm"; render(); };
+$("backBtn").onclick = () => { stopAudio(); view = S.round < ROUNDS.length ? "play" : "result"; render(); };
+$("homeBtn").onclick = () => openWizard(false);
 $("rankBtn").onclick = () => openRankings("save");
-$("langBtn").onclick = () => {
-  uiLang = uiLang === "cn" ? "tw" : "cn";
-  ls("so_lang", uiLang);
-  render(true);
-  if (!$("wizardOverlay").hidden && _drawWizRef) _drawWizRef();
-};
-$("muteBtn").onclick = () => {
-  muted = !muted; au.muted = muted; ls("so_mute", muted ? "1" : "0");
-  if (muted) stopAudio();
-  renderNav();
-};
+$("langBtn").onclick = () => { uiLang = uiLang === "cn" ? "tw" : "cn"; ls("so_lang", uiLang); render(); if (!$("wizardOverlay").hidden && _drawWizRef) _drawWizRef(); };
+$("muteBtn").onclick = () => { muted = !muted; au.muted = muted; ls("so_mute", muted ? "1" : "0"); if (muted) stopAudio(); renderNav(); };
 $("mclose").onclick = closeModal; $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
 
 const sideRail = $("sideRail"), railToggle = $("railToggle");
 if (sideRail && railToggle) {
   let railTimer = null;
-  const clearRailTimer = () => {
-    if (railTimer) {
-      clearTimeout(railTimer);
-      railTimer = null;
-    }
-  };
-  const closeRail = () => {
-    clearRailTimer();
-    sideRail.classList.remove("open");
-    railToggle.textContent = "›";
-    railToggle.setAttribute("aria-expanded", "false");
-  };
-  const openRail = (autoHideMs = 0) => {
-    clearRailTimer();
-    sideRail.classList.add("open");
-    railToggle.textContent = "‹";
-    railToggle.setAttribute("aria-expanded", "true");
-    if (autoHideMs > 0) {
-      railTimer = setTimeout(closeRail, autoHideMs);
-    }
-  };
-  showRailHint = (ms = 3500) => {
-    if (!sideRail.hidden) openRail(ms);
-  };
-
-  railToggle.onclick = (e) => {
-    e.stopPropagation();
-    if (sideRail.classList.contains("open")) closeRail();
-    else openRail(0);
-  };
-  sideRail.addEventListener("mouseenter", () => {
-    clearRailTimer();
-    railToggle.textContent = "‹";
-  });
-  sideRail.addEventListener("mouseleave", () => {
-    if (sideRail.classList.contains("open")) {
-      clearRailTimer();
-      railTimer = setTimeout(closeRail, 2000);
-    } else {
-      railToggle.textContent = "›";
-    }
-  });
-  sideRail.addEventListener("focusin", clearRailTimer);
-  document.addEventListener("click", (e) => {
-    if (sideRail.classList.contains("open") && !sideRail.contains(e.target)) closeRail();
-  });
-  ["rankBtn", "dmNavBtn"].forEach(id => {
-    const el = $(id);
-    if (el) el.addEventListener("click", closeRail);
-  });
-  ["langBtn", "muteBtn"].forEach(id => {
-    const el = $(id);
-    if (el) el.addEventListener("click", () => {
-      if (sideRail.classList.contains("open")) openRail(3000);
-    });
-  });
+  const clearT = () => { if (railTimer) { clearTimeout(railTimer); railTimer = null; } };
+  const closeRail = () => { clearT(); sideRail.classList.remove("open"); railToggle.textContent = "›"; railToggle.setAttribute("aria-expanded", "false"); };
+  const openRail = (ms = 0) => { clearT(); sideRail.classList.add("open"); railToggle.textContent = "‹"; railToggle.setAttribute("aria-expanded", "true"); if (ms > 0) railTimer = setTimeout(closeRail, ms); };
+  showRailHint = (ms = 3500) => { if (!sideRail.hidden) openRail(ms); };
+  railToggle.onclick = e => { e.stopPropagation(); if (sideRail.classList.contains("open")) closeRail(); else openRail(0); };
+  sideRail.addEventListener("mouseenter", () => { clearT(); railToggle.textContent = "‹"; });
+  sideRail.addEventListener("mouseleave", () => { if (sideRail.classList.contains("open")) railTimer = setTimeout(closeRail, 2000); else railToggle.textContent = "›"; });
+  document.addEventListener("click", e => { if (sideRail.classList.contains("open") && !sideRail.contains(e.target)) closeRail(); });
+  ["homeBtn", "rankBtn", "dmNavBtn"].forEach(id => { const el = $(id); if (el) el.addEventListener("click", closeRail); });
+  ["langBtn", "muteBtn"].forEach(id => { const el = $(id); if (el) el.addEventListener("click", () => { if (sideRail.classList.contains("open")) openRail(3000); }); });
 }
 
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeModal(); return; }
   if (!$("wizardOverlay").hidden || !$("modal").hidden || ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
-
-  if (view === "play") {
-    const cards = [...$("grid").children].filter(c => !c.hidden);
-    if (e.key >= "1" && e.key <= "9") {
-      const idx = Number(e.key) - 1;
-      if (cards[idx]) cards[idx].click();
-    } else if (e.key === "0") {
-      if (cards[9]) cards[9].click();
-    } else if (e.key === "Enter") {
-      if (!$("saveBtn").disabled) $("saveBtn").click();
-    } else if (e.key === " " && curCat === "music") {
-      e.preventDefault();
-      if (sel != null && $("grid").children[sel] && !$("grid").children[sel].hidden) {
-        const it = ROUNDS[S.round]?.items[sel];
-        if (it) { seqActive = false; if (playingEl === $("grid").children[sel]) stopAudio(); else playSong($("grid").children[sel], it, false); }
-      }
-    } else if (e.key === "ArrowLeft") {
-      if (S.round > 0) { pausedAfterVote = false; stopAudio(); S.round--; persist(); sel = null; render(false); }
-    } else if (e.key === "ArrowRight") {
-      if (S.round + 1 < ROUNDS.length) { pausedAfterVote = false; stopAudio(); S.round++; persist(); sel = null; render(false); }
-    }
+  const r = ROUNDS[S.round];
+  if (view === "play" && r) {
+    if (e.key >= "1" && e.key <= "9") selectTrack(Number(e.key) - 1, true);
+    else if (e.key === "0") selectTrack(9, true);
+    else if (e.key === "Enter" && !$("saveBtn").disabled) $("saveBtn").click();
+    else if (e.key === " " && curCat === "music") { e.preventDefault(); togglePlayPause(); }
+    else if (e.key === "ArrowLeft" && S.round > 0) { pausedAfterVote = false; stopAudio(); S.round--; persist(); sel = null; render(); }
+    else if (e.key === "ArrowRight" && S.round + 1 < ROUNDS.length) { pausedAfterVote = false; stopAudio(); S.round++; persist(); sel = null; render(); }
   } else if (view === "dm") {
     const cards = [...$("dmGrid").children];
-    if (e.key === "1" || e.key === "ArrowLeft") { if (cards[0]) cards[0].click(); }
-    else if (e.key === "2" || e.key === "ArrowRight") { if (cards[1]) cards[1].click(); }
+    if (e.key === "1" || e.key === "ArrowLeft") cards[0]?.click();
+    else if (e.key === "2" || e.key === "ArrowRight") cards[1]?.click();
   }
 });
 
 (async () => {
   try {
     const cfgRes = await fetch("./data/config.json", { cache: "no-cache" });
-    if (cfgRes.ok) {
-      CONFIG = await cfgRes.json();
-      buildRegionsList();
-    }
+    if (cfgRes.ok) { CONFIG = await cfgRes.json(); buildRegionsList(); }
   } catch {}
-
   FRIEND_BATTLE = parseBattleParam();
   const initialCat = FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
-  if (FRIEND_BATTLE) {
-    curCat = FRIEND_BATTLE.cat;
-    fEra = FRIEND_BATTLE.era;
-    fGenre = "all";
-  }
-
+  if (FRIEND_BATTLE) { curCat = FRIEND_BATTLE.cat; fEra = FRIEND_BATTLE.era; fGenre = "all"; }
   S = loadState();
   renderNav();
   openWizard(!!FRIEND_BATTLE);
   initTurnstile();
-
-  ensureCatalogLoaded(initialCat).then(() => {
-    if (FRIEND_BATTLE && !$("wizardOverlay").hidden && _drawWizRef) {
-      _drawWizRef();
-    }
-  });
-
-  (async () => {
-    try {
-      const tr = await fetch(`./data/trivia.json${dataQuerySuffix()}`);
-      if (tr.ok) TRIVIA = await tr.json();
-    } catch {}
-  })();
+  ensureCatalogLoaded(initialCat).then(() => { if (FRIEND_BATTLE && !$("wizardOverlay").hidden && _drawWizRef) _drawWizRef(); });
+  (async () => { try { const tr = await fetch(`./data/trivia.json${dataQuerySuffix()}`); if (tr.ok) TRIVIA = await tr.json(); } catch {} })();
 })();
