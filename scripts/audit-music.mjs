@@ -12,7 +12,7 @@ const BAD_VERSION_RE = new RegExp(CONFIG.badVersionPatterns.join("|"), "i");
 const COMPILATION_RE = new RegExp(CONFIG.compilationPatterns.join("|"), "i");
 const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels);
 
-const toTc = OpenCC.Converter({ from: "cn", to: "tw" });
+const toTc = OpenCC.Converter({ from: "cn", to: "twp" });
 const toSc = OpenCC.Converter({ from: "t", to: "cn" });
 
 const MUSIC_FILE = path.join("data", "music.json");
@@ -23,11 +23,8 @@ const RESET_BAD =
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function normalizeText(str = "") {
-  let s = toSc(String(str)).toLowerCase();
-  for (const [a, b] of Object.entries(CONFIG.charEquiv || {})) {
-    if (s.includes(a)) s = s.replaceAll(a, b);
-  }
-  return s
+  return toSc(String(str))
+    .toLowerCase()
     .replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
     .trim();
 }
@@ -51,7 +48,7 @@ async function fetchJsonWithRetry(url, retries = 3) {
   for (let i = 0; i <= retries; i++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-MusicAudit/2.0" }
+        headers: { "User-Agent": "MeloMillion-MusicAudit/2.1" }
       });
       if (res.status === 429 || res.status === 403) {
         if (i < retries) {
@@ -134,7 +131,7 @@ async function main() {
 
     for (const item of list) {
       total++;
-      const label = `${item.id} (${year} ${item.sc || item.tc} - ${item.creator})`;
+      const label = `${item.id} (${year} ${item.sc || ""} - ${item.creator || ""})`;
       if (!item.previewUrl) {
         findings.missingPreview.push(label);
         continue;
@@ -145,7 +142,6 @@ async function main() {
         continue;
       }
 
-      // Skip iTunes lookup for non-Apple allowed audio hosts (verified by exact hostname)
       if (!isAllowedHttpsUrl(item.previewUrl, ["apple.com", "mzstatic.com"])) {
         checked++;
         continue;
@@ -166,15 +162,15 @@ async function main() {
       const yearDiff = relYear ? Math.abs(Number(relYear) - Number(year)) : 0;
       const detail = `${label} => [${hit.storeCountry}] "${track}" / "${artist}" / "${album}" (${relYear || "?"})`;
 
-      const normTitles = [item.sc, item.tc, toTc(item.sc || "")]
-        .map(normalizeText)
-        .filter(Boolean);
+      const normExpected = normalizeText(item.sc || "");
       const normTrack = normalizeText(track);
-      const titleOk = normTitles.some(
-        (t) => normTrack === t || (t.length >= 2 && (normTrack.includes(t) || t.includes(normTrack)))
-      );
+      const titleOk =
+        normExpected &&
+        (normTrack === normExpected ||
+          (normExpected.length >= 2 &&
+            (normTrack.includes(normExpected) || normExpected.includes(normTrack))));
 
-      const expectedArtists = `${item.creator || ""}/${item.creatorTc || ""}`
+      const expectedArtists = (item.creator || "")
         .split(/[/|、&]/)
         .map(normalizeText)
         .filter(Boolean);
@@ -190,7 +186,7 @@ async function main() {
         expectedArtists.some((a) => normArtist.includes(a) || a.includes(normArtist));
 
       let shouldReset = false;
-      if (BAD_VERSION_RE.test(`${track} ${album}`)) {
+      if (BAD_VERSION_RE.test(toSc(`${track} ${album}`))) {
         findings.liveOrBad.push(detail);
         shouldReset = true;
       } else if (!titleOk) {
@@ -201,7 +197,7 @@ async function main() {
         shouldReset = true;
       }
 
-      if (COMPILATION_RE.test(album)) {
+      if (COMPILATION_RE.test(toSc(album))) {
         findings.compilations.push(detail);
       }
 
