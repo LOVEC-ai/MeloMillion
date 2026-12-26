@@ -348,6 +348,22 @@ body[data-player="cd"] #toast{color:#051411}
   .cd-remote{grid-template-columns:repeat(5,1fr)}
 }
 @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.cass-keys{position:relative;z-index:3}
+#seqBar{max-width:1080px;width:100%;margin:0 auto;padding:8px 14px;border-radius:12px;border:1px solid var(--border);background:var(--panel);backdrop-filter:blur(12px);font-size:12.5px;display:flex;flex-direction:column;gap:6px}
+.seq-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.seq-left{display:flex;align-items:center;gap:8px;font-weight:700;min-width:0}
+.seq-msg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:56vw}
+.seq-dot{width:8px;height:8px;border-radius:50%;background:var(--acc);flex:0 0 auto;animation:seqPulse 1.1s ease-in-out infinite}
+.seq-dot.paused{animation:none;opacity:.45}
+@keyframes seqPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.4);opacity:.4}}
+.seq-right{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.seq-time{font-family:var(--mono);font-size:11px;opacity:.78;font-variant-numeric:tabular-nums}
+.seq-btn{padding:3px 9px;border-radius:8px;border:1px solid var(--border);background:rgba(128,128,128,.12);font-size:11px;font-weight:700;transition:.16s}
+.seq-btn:hover{border-color:var(--acc)}
+.seq-btn.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+body[data-player="cd"] .seq-btn.on{color:#051411}
+.seq-prog{height:4px;border-radius:99px;background:rgba(128,128,128,.24);overflow:hidden}
+.seq-fill{height:100%;width:0%;background:var(--acc);transition:width .15s linear}
 </style>
 </head>
 <body data-player="phono">
@@ -383,6 +399,7 @@ body[data-player="cd"] #toast{color:#051411}
     </div>
 
     <div id="playerDeck"></div>
+    <div id="seqBar" hidden></div>
     <div id="triviaBox" hidden></div>
 
     <div class="dock-wrap">
@@ -428,6 +445,6 @@ body[data-player="cd"] #toast{color:#051411}
 <div id="modal" hidden><div class="mbox"><button id="mclose" aria-label="关闭">✕</button><div id="mbody"></div></div></div>
 <div id="toast"></div>
 <div id="cfTurnstile" style="position:fixed;bottom:0;right:0;z-index:1;"></div>
-<script src="app.js?v=28" defer></script>
+<script src="app.js?v=29" defer></script>
 </body>
 </html>
