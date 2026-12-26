@@ -27,7 +27,7 @@ const CHINESE_LANGS = new Set(CONFIG.chineseLanguages);
 const CHINESE_REGIONS = new Set(CONFIG.chineseRegions);
 const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels);
 
-const rawToTc = OpenCC.Converter({ from: "cn", to: "tw" });
+const rawToTc = OpenCC.Converter({ from: "cn", to: "twp" });
 const rawToSc = OpenCC.Converter({ from: "t", to: "cn" });
 
 const args = process.argv.slice(2);
@@ -43,24 +43,13 @@ let rateLimitHits = 0;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-function toTc(str = "") {
-  let out = rawToTc(String(str));
-  for (const [wrong, right] of CONFIG.tcNameFixes || []) {
-    if (out.includes(wrong)) out = out.replaceAll(wrong, right);
-  }
-  return out;
-}
-
 function maskSecret(url = "") {
   return String(url).replace(/api_key=[^&]+/gi, "api_key=***");
 }
 
 function normalizeText(str = "") {
-  let s = rawToSc(String(str)).toLowerCase();
-  for (const [a, b] of Object.entries(CONFIG.charEquiv || {})) {
-    if (s.includes(a)) s = s.replaceAll(a, b);
-  }
-  return s
+  return rawToSc(String(str))
+    .toLowerCase()
     .replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "")
     .trim();
 }
@@ -81,7 +70,7 @@ function isAllowedHttpsUrl(urlStr, allowedHosts) {
 }
 
 function isBadVersion(title = "", album = "") {
-  return BAD_VERSION_RE.test(`${title} ${album}`);
+  return BAD_VERSION_RE.test(rawToSc(`${title} ${album}`));
 }
 
 function isChineseOrigin(item) {
@@ -113,7 +102,7 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Hydrator/3.0" }
+        headers: { "User-Agent": "MeloMillion-Hydrator/3.1" }
       });
 
       if (res.status === 401) {
@@ -281,7 +270,8 @@ function buildFallbackQueries(sc, tc) {
   return [...new Set(out)];
 }
 
-async function searchTmdbMedia(category, sc, year, tc) {
+async function searchTmdbMedia(category, sc, year) {
+  const tc = rawToTc(sc);
   const override = OVERRIDES[`${category}:${year}:${sc}`];
   if (override?.tmdbId) {
     return await fetchTmdbById(
@@ -409,24 +399,21 @@ function scoreItunesTrack(result, normTitles, normArtists, isVarious, year, coun
     else if (diff > 5) score -= 20;
   }
 
-  if (COMPILATION_RE.test(rawAlbum)) {
+  if (COMPILATION_RE.test(rawToSc(rawAlbum))) {
     score -= 40;
   }
 
   return score;
 }
 
-async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPreviewUrls = new Set()) {
-  const splitArtists = (s) =>
-    (s || "")
-      .split(/[/|、&]/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-
-  const artistParts = splitArtists(creator);
-  const artistTcParts = splitArtists(creatorTc);
+async function fetchItunesFast(sc, creator, year, region, usedPreviewUrls = new Set()) {
+  const tc = rawToTc(sc);
+  const artistParts = (creator || "")
+    .split(/[/|、&]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
   const primaryArtist = artistParts[0] || "";
-  const primaryArtistTc = artistTcParts[0] || toTc(primaryArtist);
+  const primaryArtistTc = rawToTc(primaryArtist);
   const various = isVariousArtist(creator);
 
   const searchTerms = [
@@ -437,16 +424,8 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPre
     tc && tc !== sc ? tc : ""
   ].filter(Boolean);
 
-  const normTitles = [
-    ...new Set([sc, tc, toTc(sc)].filter(Boolean).map(normalizeText).filter(Boolean))
-  ];
-  const normArtists = [
-    ...new Set(
-      [...artistParts, ...artistTcParts, ...artistParts.map(toTc)]
-        .map(normalizeText)
-        .filter(Boolean)
-    )
-  ];
+  const normTitles = [...new Set([normalizeText(sc)].filter(Boolean))];
+  const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
 
   const countries =
     region === "HK" ? CONFIG.music.hkFirstStores : CONFIG.music.stores;
@@ -488,32 +467,21 @@ async function fetchItunesFast(sc, tc, creator, creatorTc, year, region, usedPre
   return null;
 }
 
-async function fetchDeezerTrack(sc, tc, creator, creatorTc, usedPreviewUrls = new Set()) {
-  const splitArtists = (s) =>
-    (s || "")
-      .split(/[/|、&]/)
-      .map((x) => x.trim())
-      .filter(Boolean);
-
-  const artistParts = splitArtists(creator);
-  const artistTcParts = splitArtists(creatorTc);
+async function fetchDeezerTrack(sc, creator, usedPreviewUrls = new Set()) {
+  const tc = rawToTc(sc);
+  const artistParts = (creator || "")
+    .split(/[/|、&]/)
+    .map((x) => x.trim())
+    .filter(Boolean);
   const primaryArtist = artistParts[0] || "";
   const queries = [
     `${sc} ${primaryArtist}`.trim(),
-    tc && tc !== sc ? `${tc} ${artistTcParts[0] || primaryArtist}`.trim() : "",
+    tc && tc !== sc ? `${tc} ${rawToTc(primaryArtist)}`.trim() : "",
     sc
   ].filter(Boolean);
 
-  const normTitles = [
-    ...new Set([sc, tc, toTc(sc)].filter(Boolean).map(normalizeText).filter(Boolean))
-  ];
-  const normArtists = [
-    ...new Set(
-      [...artistParts, ...artistTcParts, ...artistParts.map(toTc)]
-        .map(normalizeText)
-        .filter(Boolean)
-    )
-  ];
+  const normTitles = [...new Set([normalizeText(sc)].filter(Boolean))];
+  const normArtists = [...new Set(artistParts.map(normalizeText).filter(Boolean))];
 
   for (const q of [...new Set(queries)]) {
     const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=${CONFIG.music.deezerLimit}`;
@@ -536,7 +504,7 @@ async function fetchDeezerTrack(sc, tc, creator, creatorTc, usedPreviewUrls = ne
     });
 
     const hit =
-      candidates.find((c) => !COMPILATION_RE.test(c.album?.title || "")) ||
+      candidates.find((c) => !COMPILATION_RE.test(rawToSc(c.album?.title || ""))) ||
       candidates[0];
 
     if (hit) {
@@ -554,23 +522,15 @@ async function fetchDeezerTrack(sc, tc, creator, creatorTc, usedPreviewUrls = ne
 function parseRawItem(rawItem) {
   if (Array.isArray(rawItem)) {
     const [titlePair = "", creatorPair = "", region = "", genre = ""] = rawItem;
-    const tParts = String(titlePair).split("|").map((s) => s.trim()).filter(Boolean);
-    const cParts = String(creatorPair).split("|").map((s) => s.trim()).filter(Boolean);
-    const sc = tParts[0] || "";
-    const tc = tParts[1] || toTc(sc);
-    const creator = cParts[0] || "";
-    const creatorTc = cParts[1] || toTc(creator);
-    return { sc, tc, creator, creatorTc, region, genre };
+    const sc = String(titlePair).split("|")[0].trim();
+    const creator = String(creatorPair).split("|")[0].trim();
+    return { sc, creator, region, genre };
   }
-  const sc = String(rawItem?.sc || rawItem?.title || rawItem?.name || rawItem?.tc || "").trim();
-  const tc = String(rawItem?.tc || toTc(sc)).trim();
+  const sc = String(rawItem?.sc || rawItem?.title || rawItem?.name || "").trim();
   const creator = String(rawItem?.creator || "").split("|")[0].trim();
-  const creatorTc = String(rawItem?.creatorTc || toTc(creator)).trim();
   return {
     sc,
-    tc,
     creator,
-    creatorTc,
     region: rawItem?.region || "",
     genre: rawItem?.genre || ""
   };
@@ -624,7 +584,7 @@ async function processCategory(category, missingReport) {
         const existing = existingList.find((x) => x.id === id);
         if (!existing?.previewUrl) continue;
         const existingTitle = (existing.sc || existing.tc || "").trim();
-        const same = existingTitle && (existingTitle === parsed.sc || existingTitle === parsed.tc);
+        const same = existingTitle && normalizeText(existingTitle) === normalizeText(parsed.sc);
         const k = previewKey(existing.previewUrl);
         if (same && k && !duplicatePreviewKeys.has(k)) {
           usedPreviewUrls.add(k);
@@ -654,7 +614,7 @@ async function processCategory(category, missingReport) {
         (legacyId !== id
           ? existingList.find((x) => {
               const t = (x.sc || x.tc || "").trim();
-              return x.id === legacyId && (t === parsed.sc || t === parsed.tc);
+              return x.id === legacyId && normalizeText(t) === normalizeText(parsed.sc);
             })
           : null) ||
         {};
@@ -667,7 +627,7 @@ async function processCategory(category, missingReport) {
 
       const existingTitle = (existing.sc || existing.tc || "").trim();
       const sameItemAsCache = Boolean(
-        existingTitle && (existingTitle === parsed.sc || existingTitle === parsed.tc)
+        existingTitle && normalizeText(existingTitle) === normalizeText(parsed.sc)
       );
 
       const isDuplicatePreview =
@@ -686,14 +646,14 @@ async function processCategory(category, missingReport) {
           : Boolean(existing.tmdbId && existing.overview));
 
       if (cacheComplete && (!RETRY_MISSING || !override)) {
+        // Strip legacy duplicated tc/creatorTc fields; frontend converts automatically via OpenCC
+        const { tc: _dropTc, creatorTc: _dropCTc, ...cleanExisting } = existing;
         outData[year].push({
-          ...existing,
+          ...cleanExisting,
           id,
           year,
           sc: parsed.sc,
-          tc: parsed.tc,
           creator: parsed.creator,
-          creatorTc: parsed.creatorTc,
           ...(parsed.region ? { region: parsed.region } : {}),
           ...(parsed.genre ? { genre: parsed.genre } : {})
         });
@@ -710,9 +670,7 @@ async function processCategory(category, missingReport) {
         if (!poster || !previewUrl) {
           const hit = await fetchItunesFast(
             parsed.sc,
-            parsed.tc,
             parsed.creator,
-            parsed.creatorTc,
             year,
             parsed.region,
             usedPreviewUrls
@@ -727,9 +685,7 @@ async function processCategory(category, missingReport) {
           if (!poster || !previewUrl) {
             const dz = await fetchDeezerTrack(
               parsed.sc,
-              parsed.tc,
               parsed.creator,
-              parsed.creatorTc,
               usedPreviewUrls
             );
             if (dz) {
@@ -755,7 +711,7 @@ async function processCategory(category, missingReport) {
             category === "animation"
               ? ["movie", "tv"]
               : [category === "tv" ? "tv" : "movie"];
-          const titleCandidates = [parsed.sc, parsed.tc].map(normalizeText).filter(Boolean);
+          const titleCandidates = [normalizeText(parsed.sc)].filter(Boolean);
           for (const t of candidateTypes) {
             const candidate = await fetchTmdbById(t, tmdbId);
             if (candidate && hasTitleOverlap(candidate, titleCandidates)) {
@@ -766,7 +722,7 @@ async function processCategory(category, missingReport) {
         }
 
         if (!hit) {
-          hit = await searchTmdbMedia(category, parsed.sc, year, parsed.tc);
+          hit = await searchTmdbMedia(category, parsed.sc, year);
         }
 
         if (hit?.id) {
@@ -800,9 +756,7 @@ async function processCategory(category, missingReport) {
         id,
         year,
         sc: parsed.sc,
-        tc: parsed.tc,
         creator: parsed.creator,
-        creatorTc: parsed.creatorTc,
         poster,
         overview,
         previewUrl,
