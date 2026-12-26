@@ -2,7 +2,7 @@ let CONFIG = null;
 let REGIONS = [["all", "全部"]];
 
 const PLAYERS = [
-  { id: "phono", era: "1980", icon: "📯", name: "留声机", spec: "锡箔圆筒 · 手摇驱动 · 高底噪", desc: "按住/拖拽手摇曲柄，针头随刻痕推进，停手即减速" },
+  { id: "phono", era: "1980", icon: "📯", name: "留声机", spec: "78 RPM 黑胶 · 发条齿轮 · 离心调速器", desc: "摇柄给发条上弦，调速盘控制毛毡制动与飞球张角" },
   { id: "radio", era: "1990", icon: "📻", name: "晶体管收音机", spec: "AM 540–1620kHz · 电池调频", desc: "转动调频旋钮或滑动刻度盘，扫过沙沙干扰锁定电台" },
   { id: "cassette", era: "2000", icon: "📼", name: "便携磁带机", spec: "立体声磁带 · 温暖中频", desc: "弹开磁带仓插入磁带，双卷盘旋转并支持快进倒带" },
   { id: "cd", era: "2010", icon: "💿", name: "CD 播放器", spec: "16-bit DAC · 5Hz–20kHz · 90dB · 0.004%", desc: "水平托盘载入光盘，VFD 荧光屏与遥控器直选曲" },
@@ -70,7 +70,8 @@ au.muted = muted;
 au.preservesPitch = false;
 
 /* Hardware simulation state */
-let phonoRpm = 0, phonoAngle = 0, phonoAutoWind = true, phonoHoldWind = false, phonoLastTickAngle = 0, phonoRaf = null;
+let phonoSpring = 88, phonoTargetRpm = 78, phonoRpm = 0, phonoDiscAngle = 0, phonoCrankAngle = 0, phonoGearAngle = 0;
+let phonoAutoWind = true, phonoHoldWind = false, phonoBrake = false, phonoCutaway = true, phonoLastTick = 0, phonoRaf = null;
 let radioOn = true, radioFreq = 560, radioTuneQ = 1, radioLockTimer = null, radioGlideRaf = null;
 let cassOpen = false, cassMode = "stop", flutterTimer = null;
 let cdOpen = false, cdReading = false, cdTimer = null;
@@ -86,6 +87,16 @@ function playerForYear(y) {
   if (n < 2010) return "cassette";
   if (n < 2020) return "cd";
   return "dap";
+}
+
+function buildGearSvg(id, cx, cy, r, teeth, fill) {
+  let parts = "";
+  for (let i = 0; i < teeth; i++) {
+    const a = (360 / teeth) * i;
+    parts += `<rect x="${cx - 2.3}" y="${cy - r - 3.6}" width="4.6" height="5.5" rx="0.8" fill="${fill}" transform="rotate(${a} ${cx} ${cy})"/>`;
+  }
+  const spokes = [0, 60, 120].map(a => `<line x1="${cx - r + 4}" y1="${cy}" x2="${cx + r - 4}" y2="${cy}" stroke="#2c1d0e" stroke-width="2.4" transform="rotate(${a} ${cx} ${cy})"/>`).join("");
+  return `<g id="${id}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#593a14" stroke-width="1.2"/>${parts}<circle cx="${cx}" cy="${cy}" r="${Math.max(4, r - 6)}" fill="#26180c" opacity="0.72"/>${spokes}<circle cx="${cx}" cy="${cy}" r="4.2" fill="#f1ca78" stroke="#3c250c" stroke-width="1"/></g>`;
 }
 
 /* OpenCC pure automatic Simplified <-> Traditional conversion */
@@ -205,8 +216,9 @@ function playFoley(kind) {
     o.connect(g); g.connect(ctx.destination);
     o.start(t + delay); o.stop(t + delay + dur + 0.02);
   };
-  if (kind === "crank") tone(190, 0.022, "triangle", 0.035, 0, 120);
+  if (kind === "crank") tone(210, 0.02, "triangle", 0.036, 0, 115);
   else if (kind === "switch") tone(900, 0.02, "square", 0.04, 0, 260);
+  else if (kind === "brake") tone(280, 0.07, "sawtooth", 0.028, 0, 95);
   else if (kind === "eject") { tone(260, 0.08, "sawtooth", 0.04, 0, 110); tone(520, 0.06, "triangle", 0.05, 0.09, 310); }
   else if (kind === "insert") { tone(180, 0.07, "square", 0.04, 0, 95); tone(380, 0.06, "triangle", 0.04, 0.05); }
   else if (kind === "cdTray") tone(210, 0.28, "sine", 0.035, 0, 260);
@@ -236,6 +248,7 @@ function stopAudio(keepSeq = false) {
   try { au.currentTime = 0; } catch {}
   au.playbackRate = 1;
   au.volume = muted ? 0 : 1;
+  phonoRpm = 0;
   cassMode = "stop";
   syncHardwareVisuals();
 }
@@ -410,29 +423,81 @@ async function resolveAudioUrl(it, forceRefresh = false) {
   return "";
 }
 
+function updatePhonoMechanicsDom() {
+  const disc = $("phonoDisc");
+  if (disc) disc.style.transform = `rotate(${phonoDiscAngle}deg)`;
+  const gA = $("phonoGearA"), gB = $("phonoGearB"), gC = $("phonoGearC");
+  if (gA) gA.setAttribute("transform", `rotate(${phonoGearAngle} 118 56)`);
+  if (gB) gB.setAttribute("transform", `rotate(${-phonoGearAngle * 1.5} 156 48)`);
+  if (gC) gC.setAttribute("transform", `rotate(${phonoGearAngle * 2.2} 184 64)`);
+  const springCoil = $("phonoSpringCoil");
+  if (springCoil) {
+    const sc = 0.72 + (phonoSpring / 100) * 0.28;
+    springCoil.setAttribute("transform", `translate(54 56) scale(${sc}) rotate(${phonoSpring * 2.2}) translate(-54 -56)`);
+  }
+  const spread = clamp((phonoRpm / 95) * 20, 0, 22);
+  const lift = clamp((phonoRpm / 95) * 14, 0, 15);
+  const lwX = 242 - spread * 0.7, rwX = 270 + spread * 0.7;
+  const wY = 50 - lift * 0.35;
+  const flY = 76 - lift;
+  const gL = $("phonoGovL"), gR = $("phonoGovR"), bL = $("phonoGovBarL"), bR = $("phonoGovBarR"), fl = $("phonoFlange"), fp = $("phonoFeltPad");
+  if (gL) { gL.setAttribute("cx", lwX.toFixed(1)); gL.setAttribute("cy", wY.toFixed(1)); }
+  if (gR) { gR.setAttribute("cx", rwX.toFixed(1)); gR.setAttribute("cy", wY.toFixed(1)); }
+  if (bL) bL.setAttribute("d", `M 256 22 Q ${lwX.toFixed(1)} ${wY.toFixed(1)} 256 ${flY.toFixed(1)}`);
+  if (bR) bR.setAttribute("d", `M 256 22 Q ${rwX.toFixed(1)} ${wY.toFixed(1)} 256 ${flY.toFixed(1)}`);
+  if (fl) fl.setAttribute("y", (flY - 3).toFixed(1));
+  if (fp) {
+    const sf = (phonoTargetRpm - 55) / 40;
+    fp.setAttribute("y", (58 + sf * 14).toFixed(1));
+  }
+  const crankArm = $("phonoCrankArm");
+  if (crankArm) crankArm.style.transform = `rotate(${phonoCrankAngle}deg)`;
+  const rpmEl = $("phonoRpm");
+  if (rpmEl) rpmEl.textContent = `${Math.round(phonoRpm)} RPM`;
+  const spEl = $("phonoSpringVal");
+  if (spEl) spEl.textContent = `${L("发条")} ${Math.round(phonoSpring)}%`;
+}
+
 function startEraEngine() {
   if (phonoRaf) { cancelAnimationFrame(phonoRaf); phonoRaf = null; }
   if (flutterTimer) { clearInterval(flutterTimer); flutterTimer = null; }
   if (curCat !== "music" || au.paused) { stopAmbient(); return; }
 
   if (activePlayer === "phono") {
-    au.volume = muted ? 0 : 0.9;
-    if (phonoAutoWind && phonoRpm < 55) phonoRpm = 60;
-    const tick = () => {
+    au.volume = muted ? 0 : 0.92;
+    if (phonoAutoWind && phonoSpring < 55) phonoSpring = 88;
+    let lastT = performance.now();
+    const tick = (now) => {
       if (activePlayer !== "phono" || au.paused) { phonoRaf = null; return; }
-      if (phonoHoldWind) phonoRpm = clamp(phonoRpm + 2.4, 0, 88);
-      else if (phonoAutoWind) phonoRpm += (60 - phonoRpm) * 0.08 + (Math.random() - 0.5) * 0.4;
-      else phonoRpm = Math.max(0, phonoRpm - 0.65);
+      const dt = Math.min(0.08, (now - lastT) / 1000);
+      lastT = now;
 
-      const rate = clamp(phonoRpm / 60, 0.36, 1.45);
-      au.playbackRate = rate;
-      setAmbient("phono", phonoRpm > 8 ? 0.065 + 0.03 * (rate / 1.4) : 0);
-      if (phonoRpm > 8) {
-        phonoAngle = (phonoAngle + phonoRpm * 0.14) % 360;
-        const arm = $("phonoCrankArm"); if (arm) arm.style.transform = `rotate(${phonoAngle}deg)`;
+      if (phonoHoldWind) {
+        phonoSpring = clamp(phonoSpring + dt * 42, 0, 100);
+      } else if (phonoAutoWind) {
+        phonoSpring = clamp(phonoSpring + (82 - phonoSpring) * dt * 1.4, 0, 100);
+      } else if (!phonoBrake && phonoRpm > 8) {
+        phonoSpring = Math.max(0, phonoSpring - dt * 1.8);
       }
-      const rpmEl = $("phonoRpm"); if (rpmEl) rpmEl.textContent = `${Math.round(phonoRpm)} RPM`;
-      if (phonoRpm < 12 && !phonoAutoWind && !phonoHoldWind) {
+
+      const canDrive = !phonoBrake && phonoSpring > 1;
+      const desired = canDrive ? phonoTargetRpm * (phonoSpring < 15 ? phonoSpring / 15 : 1) : 0;
+      const accel = desired > phonoRpm ? 4.2 : (phonoBrake ? 6.5 : 1.8);
+      phonoRpm += (desired - phonoRpm) * Math.min(1, dt * accel);
+      if (phonoRpm < 1 && desired === 0) phonoRpm = 0;
+
+      const rate = clamp(phonoRpm / 78, 0.42, 1.45);
+      au.playbackRate = rate;
+      setAmbient("phono", phonoRpm > 8 ? 0.055 + 0.032 * (rate / 1.4) : 0);
+
+      phonoDiscAngle = (phonoDiscAngle + phonoRpm * dt * 2.2) % 360;
+      phonoGearAngle = (phonoGearAngle + phonoRpm * dt * 1.7) % 360;
+      if (phonoAutoWind && !phonoHoldWind && phonoRpm > 8) {
+        phonoCrankAngle = (phonoCrankAngle + dt * 95) % 360;
+      }
+      updatePhonoMechanicsDom();
+
+      if (phonoRpm < 10 && !canDrive) {
         au.pause();
         stopAmbient();
         syncHardwareVisuals();
@@ -479,9 +544,7 @@ function scheduleAutoSkip(reason) {
   if (seqSkipTimer) clearTimeout(seqSkipTimer);
   seqSkipTimer = setTimeout(() => {
     seqSkipTimer = null;
-    if (seqActive && autoSeq && view === "play" && curCat === "music") {
-      selectTrack(nextIdx, true, true);
-    }
+    if (seqActive && autoSeq && view === "play" && curCat === "music") selectTrack(nextIdx, true, true);
   }, 1400);
 }
 
@@ -498,6 +561,17 @@ async function playCurrentTrack(it, isManual = false, fromSeq = false) {
   if (activePlayer === "radio" && !radioOn) {
     if (isManual) toast(L("收音机电源未打开，请先点 POWER"));
     return false;
+  }
+  if (activePlayer === "phono") {
+    if (phonoBrake) {
+      if (isManual) toast(L("刹车已拉下，请先释放 BRAKE"));
+      return false;
+    }
+    if (phonoSpring < 5 && !phonoAutoWind) {
+      if (isManual) toast(L("发条已耗尽，请摇动曲柄上发条或打开自动上弦"));
+      return false;
+    }
+    if (phonoRpm < 25) phonoRpm = phonoTargetRpm * 0.82;
   }
 
   const hadCached = Boolean(it.previewUrl);
@@ -560,7 +634,11 @@ function togglePlayPause() {
     cassMode = "stop";
     syncHardwareVisuals();
   } else {
-    if (activePlayer === "phono" && phonoRpm < 20) phonoRpm = 60;
+    if (activePlayer === "phono") {
+      phonoBrake = false;
+      if (phonoSpring < 15 && phonoAutoWind) phonoSpring = 88;
+      if (phonoRpm < 25) phonoRpm = phonoTargetRpm * 0.85;
+    }
     seqActive = autoSeq;
     seqBannerMsg = "";
     playCurrentTrack(it, true, autoSeq);
@@ -581,9 +659,7 @@ function glideRadioTo(targetFreq, onDone) {
     radioFreq = start + diff * ease;
     const dist = Math.abs(radioFreq - targetFreq);
     radioTuneQ = clamp(1 - dist / 55, 0, 1);
-    if (activePlayer === "radio" && radioOn && !muted) {
-      setAmbient("radio", 0.014 + 0.12 * (1 - radioTuneQ));
-    }
+    if (activePlayer === "radio" && radioOn && !muted) setAmbient("radio", 0.014 + 0.12 * (1 - radioTuneQ));
     syncHardwareVisuals();
     if (p < 1) radioGlideRaf = requestAnimationFrame(step);
     else { radioGlideRaf = null; radioFreq = targetFreq; radioTuneQ = 1; if (onDone) onDone(); }
@@ -692,14 +768,38 @@ function syncHardwareVisuals() {
   });
 
   if (activePlayer === "phono") {
-    const cyl = $("phonoCyl"), arm = $("phonoArm"), horn = $("phonoHorn"), tag = $("phonoCylTag"), btn = $("phonoPlayBtn");
-    if (cyl) cyl.classList.toggle("spin", playing && phonoRpm > 10);
+    const tonearm = $("phonoTonearm"), horn = $("phonoHornSvg"), lbl = $("phonoLabel");
+    if (tonearm) {
+      const deg = playing && !phonoBrake ? 30 + (pct / 100) * 18 : 14;
+      tonearm.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    }
     if (horn) horn.classList.toggle("vibe", playing && phonoRpm > 10);
-    if (arm) { arm.classList.toggle("down", playing); arm.style.left = `${12 + pct * 0.72}%`; }
-    if (tag) tag.textContent = it ? itemTitle(it) : L("未选圆筒");
-    if (btn) btn.textContent = playing ? "⏸ " + L("抬针") : "▶ " + L("落针");
+    if (lbl) {
+      const nextSrc = it?.poster || "";
+      if (lbl.dataset.src !== nextSrc || lbl.dataset.title !== (it?.sc || "")) {
+        lbl.dataset.src = nextSrc;
+        lbl.dataset.title = it?.sc || "";
+        lbl.innerHTML = nextSrc ? `<img src="${escHtml(nextSrc)}" alt=""/>` : escHtml(it ? itemTitle(it).slice(0, 6) : "78RPM");
+      }
+    }
+    const playBtn = $("phonoPlayBtn");
+    if (playBtn) playBtn.textContent = playing ? "⏸ " + L("抬针") : "▶ " + L("落针");
+    const brakeBtn = $("phonoBrakeBtn");
+    if (brakeBtn) {
+      brakeBtn.classList.toggle("on", phonoBrake);
+      brakeBtn.textContent = phonoBrake ? "🛑 " + L("刹车中") : "🎚 " + L("刹车");
+    }
     const windBtn = $("phonoWindBtn");
-    if (windBtn) { windBtn.classList.toggle("on", phonoAutoWind); windBtn.textContent = phonoAutoWind ? "⚙ " + L("自动上弦: 开") : "⚙ " + L("纯手摇模式"); }
+    if (windBtn) {
+      windBtn.classList.toggle("on", phonoAutoWind);
+      windBtn.textContent = phonoAutoWind ? "⚙ " + L("自动发条") : "⚙ " + L("纯手摇");
+    }
+    const cutBtn = $("phonoCutawayBtn");
+    if (cutBtn) {
+      cutBtn.classList.toggle("on", phonoCutaway);
+      cutBtn.textContent = phonoCutaway ? "🔍 " + L("透视机芯") : "🪵 " + L("实木柜面");
+    }
+    updatePhonoMechanicsDom();
   } else if (activePlayer === "radio") {
     const needle = $("radioNeedle"), fVal = $("radioFreqVal"), pLed = $("radioPowerLed"), tLed = $("radioTunedLed");
     const grille = $("radioGrille"), scale = $("radioScale"), nowT = $("radioNowTitle"), nowS = $("radioNowSub"), kDot = $("radioKnobDot");
@@ -870,7 +970,9 @@ function selectTrack(idx, autoPlay = true, fromSeq = false) {
     return;
   } else if (activePlayer === "phono") {
     playFoley("switch");
-    if (phonoAutoWind && phonoRpm < 50) phonoRpm = 60;
+    phonoBrake = false;
+    if (phonoAutoWind && phonoSpring < 45) phonoSpring = 88;
+    if (phonoAutoWind && phonoRpm < 45) phonoRpm = phonoTargetRpm * 0.85;
   } else if (activePlayer === "dap") {
     playFoley("wheelTick");
     if (dapMenuMode) { dapMenuMode = false; renderPlayerDeck(); }
@@ -878,8 +980,8 @@ function selectTrack(idx, autoPlay = true, fromSeq = false) {
 
   syncHardwareVisuals();
   if (autoPlay && curCat === "music") {
-    if (activePlayer === "phono" && !phonoAutoWind && phonoRpm < 15) {
-      toast(L("请拖动右侧手摇曲柄转动圆筒，或打开「自动上弦」"));
+    if (activePlayer === "phono" && !phonoAutoWind && phonoSpring < 5) {
+      toast(L("发条已耗尽，请摇动曲柄上发条或打开自动发条"));
     } else {
       playCurrentTrack(it, !fromSeq, fromSeq);
     }
@@ -897,31 +999,96 @@ function renderPlayerDeck() {
   const rackHtml = buildRackHtml(r);
 
   if (activePlayer === "phono") {
+    const motorHtml = phonoCutaway
+      ? `<svg class="phono-cutaway" viewBox="0 0 320 112" aria-label="Gramophone clockwork cutaway">
+          <defs>
+            <linearGradient id="brassBar" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8b5d1e"/><stop offset="50%" stop-color="#f0c875"/><stop offset="100%" stop-color="#7a4f16"/></linearGradient>
+          </defs>
+          <circle cx="54" cy="56" r="32" fill="#2d2015" stroke="#c8943c" stroke-width="2.5"/>
+          <g id="phonoSpringCoil">
+            <path d="M54 56 m-2,0 a2,2 0 1,0 4,0 a5,5 0 1,0 -10,0 a9,9 0 1,0 18,0 a13,13 0 1,0 -26,0 a17,17 0 1,0 34,0 a21,21 0 1,0 -42,0 a25,25 0 1,0 50,0" fill="none" stroke="#a6b2c0" stroke-width="2.2"/>
+          </g>
+          <circle cx="54" cy="56" r="5" fill="#e7be6b" stroke="#2c1a08" stroke-width="1"/>
+          <line x1="184" y1="64" x2="256" y2="64" stroke="url(#brassBar)" stroke-width="3"/>
+          ${buildGearSvg("phonoGearA", 118, 56, 20, 12, "#c8963e")}
+          ${buildGearSvg("phonoGearB", 156, 48, 13, 8, "#d9ae5a")}
+          ${buildGearSvg("phonoGearC", 184, 64, 11, 8, "#b88232")}
+          <rect x="253" y="13" width="6" height="84" rx="2" fill="url(#brassBar)"/>
+          <rect x="247" y="18" width="18" height="6" rx="2" fill="#d9b060" stroke="#3c240c" stroke-width="1"/>
+          <path id="phonoGovBarL" d="M 256 22 Q 242 50 256 76" fill="none" stroke="#bfc8d2" stroke-width="1.8"/>
+          <path id="phonoGovBarR" d="M 256 22 Q 270 50 256 76" fill="none" stroke="#bfc8d2" stroke-width="1.8"/>
+          <circle id="phonoGovL" cx="242" cy="50" r="6.5" fill="#e5bd6a" stroke="#3b230b" stroke-width="1.3"/>
+          <circle id="phonoGovR" cx="270" cy="50" r="6.5" fill="#e5bd6a" stroke="#3b230b" stroke-width="1.3"/>
+          <rect id="phonoFlange" x="244" y="73" width="24" height="6" rx="2" fill="#d9b060" stroke="#3c240c" stroke-width="1"/>
+          <rect id="phonoFeltPad" x="276" y="66" width="12" height="5" rx="1.5" fill="#d65a40" stroke="#f4d6b8" stroke-width="0.8"/>
+          <line x1="288" y1="68" x2="306" y2="68" stroke="#c8943c" stroke-width="2"/>
+          <text x="54" y="105" text-anchor="middle" font-size="8.5" fill="#c9a565" font-family="monospace">SPRING</text>
+          <text x="150" y="105" text-anchor="middle" font-size="8.5" fill="#c9a565" font-family="monospace">GEAR TRAIN</text>
+          <text x="258" y="105" text-anchor="middle" font-size="8.5" fill="#c9a565" font-family="monospace">GOVERNOR</text>
+        </svg>`
+      : `<div class="phono-solid-plate"><div>GRAMOPHONE · ${meta.era}</div><small>SPRING MOTOR · 78 RPM · BRASS HORN</small></div>`;
+
     deck.innerHTML = `
       <div class="hw-shell hw-phono">
         <div class="hw-grid">
           <div class="phono-stage">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="spec-pill">PHONOGRAPH · ${meta.era}</span>
-              <span class="phono-rpm" id="phonoRpm">${Math.round(phonoRpm)} RPM</span>
-            </div>
-            <div class="phono-visual">
-              <div class="phono-horn" id="phonoHorn"></div>
-              <div class="phono-mech">
-                <div class="phono-cyl-wrap">
-                  <div class="phono-arm" id="phonoArm"></div>
-                  <div class="phono-cyl" id="phonoCyl"><div class="phono-cyl-tag" id="phonoCylTag">${it ? escHtml(itemTitle(it)) : escHtml(L("请选一支圆筒"))}</div></div>
-                </div>
-                <div style="font-size:11px;opacity:.75;text-align:center">${escHtml(L(meta.desc))}</div>
+            <div class="phono-top-row">
+              <span class="spec-pill">GRAMOPHONE · 78 RPM</span>
+              <div class="phono-stats">
+                <span id="phonoRpm">${Math.round(phonoRpm)} RPM</span>
+                <span id="phonoSpringVal">${escHtml(L("发条"))} ${Math.round(phonoSpring)}%</span>
               </div>
             </div>
-            <div class="phono-crank-row">
-              <div class="phono-crank" id="phonoCrank" title="${escHtml(L("拖拽转圈或按住摇动"))}">
+            <div class="phono-deck-stage">
+              <div class="phono-platter-svg-wrap">
+                <svg class="phono-horn-svg" id="phonoHornSvg" viewBox="0 0 140 140" aria-hidden="true">
+                  <defs>
+                    <radialGradient id="hornBell" cx="55%" cy="42%" r="55%">
+                      <stop offset="0%" stop-color="#2b1605"/>
+                      <stop offset="28%" stop-color="#8b5518"/>
+                      <stop offset="68%" stop-color="#e9bc65"/>
+                      <stop offset="100%" stop-color="#744612"/>
+                    </radialGradient>
+                  </defs>
+                  <path d="M22 118 Q48 92 78 62" fill="none" stroke="#9b6928" stroke-width="14" stroke-linecap="round"/>
+                  <ellipse cx="86" cy="54" rx="46" ry="44" transform="rotate(-14 86 54)" fill="url(#hornBell)" stroke="#f3cb78" stroke-width="2.5"/>
+                  <path d="M52 28 L76 58 M72 14 L84 52 M100 13 L92 50 M122 28 L98 56 M129 56 L98 62 M116 84 L92 68 M78 96 L84 68" stroke="rgba(60,30,5,.38)" stroke-width="1.6"/>
+                  <ellipse cx="82" cy="58" rx="11" ry="11" fill="#1b0d03"/>
+                </svg>
+                <div class="phono-disc" id="phonoDisc">
+                  <div class="phono-label" id="phonoLabel" data-src="${escHtml(it?.poster || "")}" data-title="${escHtml(it?.sc || "")}">
+                    ${it?.poster ? `<img src="${escHtml(it.poster)}" alt=""/>` : escHtml(it ? itemTitle(it).slice(0, 6) : "78RPM")}
+                  </div>
+                </div>
+                <svg class="phono-arm-svg" viewBox="0 0 236 176" aria-hidden="true">
+                  <circle cx="194" cy="42" r="12" fill="#9c6c27" stroke="#f0c772" stroke-width="2"/>
+                  <g id="phonoTonearm" style="transform:rotate(14deg)">
+                    <line x1="194" y1="42" x2="194" y2="128" stroke="#e4b65e" stroke-width="7" stroke-linecap="round"/>
+                    <line x1="194" y1="42" x2="194" y2="128" stroke="#5f3c11" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+                    <circle cx="194" cy="136" r="12.5" fill="#d9ab54" stroke="#3f260a" stroke-width="2"/>
+                    <circle cx="194" cy="136" r="7.5" fill="#f3e6ca" opacity=".82"/>
+                    <line x1="194" y1="143" x2="194" y2="152" stroke="#dce4ec" stroke-width="2" stroke-linecap="round"/>
+                  </g>
+                </svg>
+              </div>
+            </div>
+            <div class="phono-cabinet">${motorHtml}</div>
+            <div class="phono-controls-row">
+              <div class="phono-crank" id="phonoCrank" title="${escHtml(L("拖拽转圈或按住摇柄给发条上弦"))}">
                 <div class="crank-arm" id="phonoCrankArm"><div class="crank-knob"></div></div>
               </div>
-              <div class="phono-controls">
-                <button type="button" class="hw-btn" id="phonoPlayBtn">▶ ${escHtml(L("落针"))}</button>
-                <button type="button" class="hw-btn ${phonoAutoWind ? "on" : ""}" id="phonoWindBtn">⚙ ${escHtml(L(phonoAutoWind ? "自动上弦: 开" : "纯手摇模式"))}</button>
+              <div class="phono-sliders">
+                <label class="phono-speed-line">
+                  <span>${escHtml(L("调速"))}</span>
+                  <input type="range" id="phonoSpeed" min="55" max="95" step="1" value="${phonoTargetRpm}"/>
+                  <span id="phonoTargetLbl">${phonoTargetRpm}</span>
+                </label>
+                <div class="phono-btn-group">
+                  <button type="button" class="hw-btn" id="phonoPlayBtn">▶ ${escHtml(L("落针"))}</button>
+                  <button type="button" class="hw-btn ${phonoBrake ? "on" : ""}" id="phonoBrakeBtn">🎚 ${escHtml(L("刹车"))}</button>
+                  <button type="button" class="hw-btn ${phonoAutoWind ? "on" : ""}" id="phonoWindBtn">⚙ ${escHtml(L("自动发条"))}</button>
+                  <button type="button" class="hw-btn ${phonoCutaway ? "on" : ""}" id="phonoCutawayBtn">${phonoCutaway ? "🔍 " + escHtml(L("透视机芯")) : "🪵 " + escHtml(L("实木柜面"))}</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1093,9 +1260,7 @@ function bindPlayerEvents() {
     btn.onclick = (e) => {
       e.stopPropagation();
       const idx = Number(btn.dataset.trailer);
-      sel = idx;
-      syncHardwareVisuals();
-      upd();
+      sel = idx; syncHardwareVisuals(); upd();
       openTrailer(r.items[idx], r.y);
     };
   });
@@ -1103,15 +1268,18 @@ function bindPlayerEvents() {
   if (activePlayer === "phono") {
     const crank = $("phonoCrank");
     if (crank) {
-      let dragging = false, lastA = 0;
+      let dragging = false, lastA = 0, crankKick = false;
       const getAngle = (e) => {
         const rc = crank.getBoundingClientRect();
         return Math.atan2(e.clientY - (rc.top + rc.height / 2), e.clientX - (rc.left + rc.width / 2)) * (180 / Math.PI);
       };
       crank.onpointerdown = (e) => {
-        dragging = true; phonoHoldWind = true; lastA = getAngle(e);
+        dragging = true; phonoHoldWind = true; crankKick = false; lastA = getAngle(e);
         try { crank.setPointerCapture(e.pointerId); } catch {}
-        if (sel != null && au.paused && curCat === "music") playCurrentTrack(r.items[sel], true, autoSeq);
+        if (!phonoBrake && sel != null && au.paused && curCat === "music" && phonoSpring > 5) {
+          crankKick = true;
+          playCurrentTrack(r.items[sel], true, autoSeq);
+        }
       };
       crank.onpointermove = (e) => {
         if (!dragging) return;
@@ -1120,16 +1288,50 @@ function bindPlayerEvents() {
         if (delta > 180) delta -= 360;
         if (delta < -180) delta += 360;
         lastA = a;
-        phonoAngle = (phonoAngle + delta + 360) % 360;
-        phonoRpm = clamp(phonoRpm + Math.abs(delta) * 0.45, 0, 88);
-        const arm = $("phonoCrankArm"); if (arm) arm.style.transform = `rotate(${phonoAngle}deg)`;
-        if (Math.abs(phonoAngle - phonoLastTickAngle) > 45) { phonoLastTickAngle = phonoAngle; playFoley("crank"); }
+        phonoCrankAngle = (phonoCrankAngle + delta + 360) % 360;
+        phonoSpring = clamp(phonoSpring + Math.abs(delta) * 0.14, 0, 100);
+        phonoGearAngle = (phonoGearAngle + Math.abs(delta) * 0.35) % 360;
+        if (!phonoBrake) phonoRpm = clamp(phonoRpm + Math.abs(delta) * 0.25, 0, phonoTargetRpm + 10);
+        if (Math.abs(phonoCrankAngle - phonoLastTick) > 40) { phonoLastTick = phonoCrankAngle; playFoley("crank"); }
+        if (!crankKick && !phonoBrake && phonoSpring > 10 && au.paused && sel != null && curCat === "music") {
+          crankKick = true;
+          playCurrentTrack(r.items[sel], true, autoSeq);
+        }
+        updatePhonoMechanicsDom();
       };
       const endDrag = () => { dragging = false; phonoHoldWind = false; };
       crank.onpointerup = endDrag; crank.onpointercancel = endDrag;
     }
+    const speedInput = $("phonoSpeed");
+    if (speedInput) {
+      speedInput.oninput = () => {
+        phonoTargetRpm = Number(speedInput.value) || 78;
+        const lbl = $("phonoTargetLbl"); if (lbl) lbl.textContent = String(phonoTargetRpm);
+        updatePhonoMechanicsDom();
+      };
+    }
     $("phonoPlayBtn").onclick = () => { if (sel == null) selectTrack(0, true, autoSeq); else togglePlayPause(); };
-    $("phonoWindBtn").onclick = () => { phonoAutoWind = !phonoAutoWind; if (phonoAutoWind) phonoRpm = 60; syncHardwareVisuals(); };
+    $("phonoBrakeBtn").onclick = () => {
+      phonoBrake = !phonoBrake;
+      playFoley("brake");
+      if (phonoBrake) {
+        seqActive = false;
+      } else if (sel != null && au.paused && curCat === "music") {
+        playCurrentTrack(r.items[sel], true, autoSeq);
+      }
+      syncHardwareVisuals();
+    };
+    $("phonoWindBtn").onclick = () => {
+      phonoAutoWind = !phonoAutoWind;
+      if (phonoAutoWind && phonoSpring < 60) phonoSpring = 88;
+      playFoley("switch");
+      syncHardwareVisuals();
+    };
+    $("phonoCutawayBtn").onclick = () => {
+      phonoCutaway = !phonoCutaway;
+      playFoley("switch");
+      renderPlayerDeck();
+    };
   } else if (activePlayer === "radio") {
     $("radioPowerBtn").onclick = () => {
       radioOn = !radioOn;
@@ -1152,8 +1354,7 @@ function bindPlayerEvents() {
       };
       scale.onpointerdown = (e) => { dragging = true; try { scale.setPointerCapture(e.pointerId); } catch {} setByX(e.clientX); };
       scale.onpointermove = (e) => { if (dragging) setByX(e.clientX); };
-      scale.onpointerup = () => { dragging = false; };
-      scale.onpointercancel = () => { dragging = false; };
+      scale.onpointerup = () => { dragging = false; }; scale.onpointercancel = () => { dragging = false; };
     }
     const knob = $("radioKnob");
     if (knob) {
@@ -1171,8 +1372,7 @@ function bindPlayerEvents() {
         radioFreq = clamp(radioFreq + d * 4.5, 530, 1620);
         applyRadioTuneFromDrag();
       };
-      knob.onpointerup = () => { dragging = false; };
-      knob.onpointercancel = () => { dragging = false; };
+      knob.onpointerup = () => { dragging = false; }; knob.onpointercancel = () => { dragging = false; };
     }
   } else if (activePlayer === "cassette") {
     $("cassEjectBtn").onclick = () => { cassOpen = !cassOpen; playFoley(cassOpen ? "eject" : "insert"); if (cassOpen) stopAudio(false); syncHardwareVisuals(); };
@@ -1233,8 +1433,7 @@ function bindPlayerEvents() {
           playFoley("wheelTick");
         }
       };
-      wheel.onpointerup = () => { dragging = false; };
-      wheel.onpointercancel = () => { dragging = false; };
+      wheel.onpointerup = () => { dragging = false; }; wheel.onpointercancel = () => { dragging = false; };
     }
   }
 }
@@ -1261,7 +1460,7 @@ function renderEraBar() {
       au.volume = muted ? 0 : 1;
       au.playbackRate = 1;
       if (activePlayer === "radio" && r) { radioFreq = stationFreqForIndex(sel ?? 0, r.items.length); radioTuneQ = 1; }
-      if (activePlayer === "phono" && phonoRpm < 50) phonoRpm = 60;
+      if (activePlayer === "phono") { phonoBrake = false; if (phonoSpring < 45) phonoSpring = 88; if (phonoRpm < 45) phonoRpm = phonoTargetRpm; }
       playFoley("switch");
       renderPlayerDeck();
       if (wasPlaying) startEraEngine();
@@ -1333,6 +1532,7 @@ async function renderPlay(triggerAutoplay = false) {
   radioFreq = stationFreqForIndex(sel, r.items.length);
   radioTuneQ = 1;
   cassOpen = false; cdOpen = false; cdReading = false; dapMenuMode = false;
+  if (activePlayer === "phono") { phonoBrake = false; if (phonoSpring < 45) phonoSpring = 88; }
 
   $("yearVert").textContent = cnYear(r.y);
   $("yearText").textContent = r.y;
