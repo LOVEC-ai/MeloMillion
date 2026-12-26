@@ -1,0 +1,61 @@
+{
+  "public": {
+    "supabaseUrl": "https://jkxfhyirscneiddbbkvc.supabase.co",
+    "supabaseAnonKey": "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg",
+    "turnstileSiteKey": "0x4AAAAAAGq7C9fDvOd0wjYI"
+  },
+  "dataVersion": 27,
+  "categories": ["movie", "tv", "animation", "music"],
+  "idPrefix": {
+    "movie": "f",
+    "tv": "t",
+    "animation": "a",
+    "music": "m"
+  },
+  "minYear": 1980,
+  "allowedRegions": ["CN", "HK", "TW", "MO", "SG", "MY"],
+  "regionLabels": {
+    "all": "全部",
+    "CN": "大陆",
+    "HK": "香港",
+    "TW": "台湾",
+    "MO": "澳门",
+    "SG": "新加坡",
+    "MY": "马来西亚"
+  },
+  "chineseLanguages": ["zh", "cn", "yue", "bo"],
+  "chineseRegions": ["CN", "HK", "TW", "MO", "SG", "MY"],
+  "variousArtistLabels": ["群星", "港台群星", "Various Artists"],
+  "tmdb": {
+    "apiBase": "https://api.themoviedb.org/3",
+    "imageBase": "https://image.tmdb.org/t/p/w500",
+    "language": "zh-CN",
+    "delayMs": 120
+  },
+  "music": {
+    "stores": ["TW", "HK", "US"],
+    "hkFirstStores": ["HK", "TW", "US"],
+    "searchLimit": 25,
+    "minScore": 95,
+    "delayMs": 900,
+    "auditDelayMs": 750,
+    "deezerLimit": 10,
+    "reportCap": 80
+  },
+  "allowedAudioHosts": ["apple.com", "mzstatic.com", "dzcdn.net"],
+  "allowedPosterHosts": ["image.tmdb.org", "mzstatic.com", "dzcdn.net", "i.ytimg.com"],
+  "badVersionPatterns": [
+    "\\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|remaster(?:ed)?|re-?record(?:ed)?|reissue|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one)\\b",
+    "演唱会|现场|巡演|巡回|音乐节|跨年|春晚",
+    "我是歌手|歌手·|歌手\\s*\\d|歌手当打|声生不息|蒙面唱将|蒙面歌王|中国好声音|时光音乐会|天赐的声音",
+    "嗨[,，、\\s]*唱起来",
+    "鲜听版|混音|深情摇滚版|重燃爱恋|重遇版|电影版",
+    "伴奏|纯音乐|卡拉ok|翻唱|重唱|改编|串烧|组曲|致敬|音乐会"
+  ],
+  "compilationPatterns": [
+    "精选|greatest hits|best of|essential|collection|anthology|compilation|discography",
+    "全集|珍藏|真经典|极品音色|金曲|老歌|回忆",
+    "宝丽金.*系列|复黑王|101|合辑|群星|various artists",
+    "纪念[辑集]?|典藏|世纪|经典|super hits|gold|ultimate|anniversary|特别选|音色系列"
+  ]
+}
