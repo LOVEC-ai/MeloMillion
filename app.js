@@ -1,12 +1,11 @@
-const SUPABASE_URL = "https://jkxfhyirscneiddbbkvc.supabase.co".trim();
-const SUPABASE_ANON_KEY = "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg".trim();
-const TURNSTILE_SITE_KEY = "0x4AAAAAAGq7C9fDvOd0wjYI".trim();
+let CONFIG = null;
+let REGIONS = [["all", "全部"]];
 
 const CATS = [
-  { id: "music", sc: "中文歌", tc: "中文歌", icon: "🎵", desc: "盲盒逐首试听揭晓", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
-  { id: "movie", sc: "华语电影", tc: "華語電影", icon: "🎬", desc: "中港澳台院线经典", mark: "影", emojis: ["🎬","🎞️","📽️","🍿","🎭","🏮","🗡️","🌃","🎥","🌟"] },
-  { id: "tv", sc: "华语影视", tc: "華語影視", icon: "📺", desc: "神剧与高分剧集", mark: "剧", emojis: ["📺","🎭","🏯","🔍","💞","📜","✨","🎙️","🏙️","🎬"] },
-  { id: "animation", sc: "华语动画", tc: "華語動畫", icon: "🎨", desc: "国漫与港台卡通", mark: "漫", emojis: ["🎨","🐉","🦊","✨","🚀","🐼","🏮","⚡","🖌️","🌟"] }
+  { id: "music", sc: "中文歌", icon: "🎵", desc: "盲盒逐首试听揭晓", mark: "音", emojis: ["🎤","🎧","🎸","🎹","🎷","🥁","🎻","📻","💿","🎶"] },
+  { id: "movie", sc: "华语电影", icon: "🎬", desc: "中港澳台院线经典", mark: "影", emojis: ["🎬","🎞️","📽️","🍿","🎭","🏮","🗡️","🌃","🎥","🌟"] },
+  { id: "tv", sc: "华语影视", icon: "📺", desc: "神剧与高分剧集", mark: "剧", emojis: ["📺","🎭","🏯","🔍","💞","📜","✨","🎙️","🏙️","🎬"] },
+  { id: "animation", sc: "华语动画", icon: "🎨", desc: "国漫与港台卡通", mark: "漫", emojis: ["🎨","🐉","🦊","✨","🚀","🐼","🏮","⚡","🖌️","🌟"] }
 ];
 
 const THEMES = {
@@ -15,7 +14,6 @@ const THEMES = {
   c: { label:"水墨年鉴", short:"水墨", en:"INK ALMANAC", dot:"#bf2c26", tag:"岁序更替，十选留一 · 钤印为定，以作年鉴", hint:"一年十选，择一而留。点选册页，下方钤印为定。", confirm:"钤印 · 留", result:"你的岁选长卷", champ:"🏮", vs:"对 · 二者择一，落子无悔" }
 };
 
-const REGIONS = [["all","全部"],["CN","大陆"],["HK","香港"],["TW","台湾"],["MO","澳门"],["SG","新加坡"],["MY","马来西亚"]];
 const GENRES_BY_CAT = {
   music: [["all","全部"],["mandopop","国语"],["cantopop","粤语"],["hokkien","闽南/方言"],["rock_folk","摇滚/民谣"]],
   movie: [["all","全部"],["drama","剧情"],["comedy","喜剧"],["action","动作/武侠"],["romance","爱情"],["scifi","科幻/奇幻"]],
@@ -35,6 +33,17 @@ function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); l
 function escHtml(s) {
   return String(s || "").replace(/[&<>"']/g, m => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[m]));
 }
+function dataQuerySuffix() {
+  return CONFIG?.dataVersion != null ? `?v=${encodeURIComponent(String(CONFIG.dataVersion))}` : "";
+}
+function regionLabel(code) {
+  return CONFIG?.regionLabels?.[code] || code || "";
+}
+function buildRegionsList() {
+  const labels = CONFIG?.regionLabels;
+  if (!labels) return;
+  REGIONS = Object.entries(labels);
+}
 
 let voterId = ls("so_voter");
 if (!voterId || voterId.length < 8) {
@@ -51,12 +60,12 @@ let fEra = ls("so_era") || "all"; if (!ERAS.some(e => e[0] === fEra)) fEra = "al
 
 let CATALOGS = Object.create(null), ITEMS_BY_ID = Object.create(null), TRIVIA = Object.create(null);
 let ROUNDS = [], S = null, sel = null, revealed = 0, timers = [], pausedAfterVote = false, view = "play", pool = [], saving = false, dmLock = false;
-let seqActive = false, seqIdx = 0, seqSkipTimer = null, playToken = 0, dmVoted = null;
+let seqActive = false, seqIdx = 0, seqSkipTimer = null;
 let votesMap = Object.create(null), rankCache = Object.create(null), dmChampion = null, curRankTab = "save", dmTotal = 0;
+let FRIEND_BATTLE = null;
 let au = new Audio(), playingEl = null, _sb = null;
 au.muted = muted;
 
-/* 每年超过 10 首时，每次访问/重置随机抽 10 首（单局会话内稳定） */
 const yearRandomCache = new Map();
 function shuffleArray(arr) {
   const a = arr.slice();
@@ -66,27 +75,35 @@ function shuffleArray(arr) {
   }
   return a;
 }
-function pickUpToTen(items, cacheKey, locked = []) {
+function pickUpToTen(items, cacheKey, lockedId = null) {
   if (items.length <= 10) return items;
   if (yearRandomCache.has(cacheKey)) {
     const ids = yearRandomCache.get(cacheKey);
     const hit = items.filter(it => ids.has(it.id));
     if (hit.length === 10) return hit;
   }
-  const keep = items.filter(it => locked.includes(it.id));
-  const rest = shuffleArray(items.filter(it => !locked.includes(it.id))).slice(0, 10 - keep.length);
-  const picked = shuffleArray([...keep, ...rest]);
+  let picked;
+  if (lockedId && items.some(it => it.id === lockedId)) {
+    const lockedItem = items.find(it => it.id === lockedId);
+    const rest = shuffleArray(items.filter(it => it.id !== lockedId)).slice(0, 9);
+    picked = shuffleArray([lockedItem, ...rest]);
+  } else {
+    picked = shuffleArray(items).slice(0, 10);
+  }
   yearRandomCache.set(cacheKey, new Set(picked.map(it => it.id)));
   return picked;
 }
 
-/* Cloudflare Turnstile 隐形发牌器 */
 let _tsWidgetId = null, _tsToken = "", _tsWaiters = [];
+function getTurnstileSiteKey() {
+  return String(CONFIG?.public?.turnstileSiteKey || "").trim();
+}
 function initTurnstile() {
-  if (!TURNSTILE_SITE_KEY || TURNSTILE_SITE_KEY.includes("在这里填入") || !window.turnstile || _tsWidgetId !== null) return;
+  const siteKey = getTurnstileSiteKey();
+  if (!siteKey || !window.turnstile || _tsWidgetId !== null) return;
   try {
     _tsWidgetId = window.turnstile.render("#cfTurnstile", {
-      sitekey: TURNSTILE_SITE_KEY,
+      sitekey: siteKey,
       appearance: "interaction-only",
       callback: (tok) => {
         _tsToken = tok;
@@ -106,7 +123,7 @@ function initTurnstile() {
 
 function consumeTurnstileToken() {
   return new Promise((resolve) => {
-    if (!TURNSTILE_SITE_KEY || TURNSTILE_SITE_KEY.includes("在这里填入")) { resolve(""); return; }
+    if (!getTurnstileSiteKey()) { resolve(""); return; }
     initTurnstile();
     if (_tsToken) {
       const tok = _tsToken; _tsToken = "";
@@ -129,14 +146,14 @@ function consumeTurnstileToken() {
 function parseBattleParam() {
   try {
     const raw = new URLSearchParams(location.search).get("b");
-    if (!raw || raw.length > 2048) return null;
+    const prefixMap = CONFIG?.idPrefix;
+    if (!raw || raw.length > 2048 || !prefixMap) return null;
     const parts = raw.split(".");
     const cat = parts[0];
     const era = ERAS.some(e => e[0] === parts[1]) ? parts[1] : "all";
     const pairsStr = parts.length >= 5 ? parts[4] : parts[3];
-    if (!cat || !pairsStr || !CATS.some(c => c.id === cat)) return null;
+    if (!cat || !pairsStr || !Object.hasOwn(prefixMap, cat)) return null;
 
-    const prefixMap = { movie: "f", tv: "t", animation: "a", music: "m" };
     const expectedPrefix = prefixMap[cat];
     const picks = Object.create(null);
 
@@ -156,7 +173,6 @@ function parseBattleParam() {
     return null;
   }
 }
-let FRIEND_BATTLE = parseBattleParam();
 
 function buildBattleUrl() {
   const list = pickList();
@@ -165,69 +181,59 @@ function buildBattleUrl() {
   return `${base}?b=${encodeURIComponent(`${curCat}.${fEra}.10.0.${pairs}`)}`;
 }
 
-const TC_NAME_FIXES = [
-  ["餘安安", "余安安"], ["餘文樂", "余文樂"], ["餘少群", "余少群"],
-  ["餘慕蓮", "余慕蓮"], ["餘家倫", "余家倫"], ["餘天", "余天"],
-  ["瀋海蓉", "沈海蓉"], ["瀋騰", "沈騰"], ["瀋殿霞", "沈殿霞"], ["瀋傲君", "沈傲君"]
-];
-function fixTcNames(str) {
-  let out = str;
-  for (const [w, r] of TC_NAME_FIXES) {
-    if (out.includes(w)) out = out.replaceAll(w, r);
-  }
-  return out;
-}
+/* Automatic Simplified <-> Traditional conversion powered by OpenCC */
 function L(s) {
   if (!s) return "";
   if (uiLang !== "tw" || !window.OpenCC) return s;
-  try { conv = conv || OpenCC.Converter({ from: "cn", to: "tw" }); return fixTcNames(conv(s)); } catch { return s; }
+  try {
+    conv = conv || OpenCC.Converter({ from: "cn", to: "twp" });
+    return conv(s);
+  } catch {
+    return s;
+  }
 }
 function toCn(s) {
   if (!s) return "";
   if (!window.OpenCC) return s;
-  try { convToCn = convToCn || OpenCC.Converter({ from: "t", to: "cn" }); return convToCn(s); } catch { return s; }
+  try {
+    convToCn = convToCn || OpenCC.Converter({ from: "t", to: "cn" });
+    return convToCn(s);
+  } catch {
+    return s;
+  }
 }
-function isBadTc(sc, tc) {
-  if (!tc) return true;
-  if (/[\u3040-\u30ff]/.test(tc)) return true;
-  if (/[\u4e00-\u9fa5]/.test(sc) && /^[A-Za-z0-9\s:,'".!?&-]+$/.test(tc)) return true;
-  return false;
+function normalizeMatchText(str) {
+  return toCn(String(str || ""))
+    .toLowerCase()
+    .replace(/[\s\u3000·•‧・．:：\-–—_()（）《》「」『』.,!?'\"`，！？、。；：“”‘’～~]+/g, "");
+}
+function isVariousArtist(artist) {
+  const norm = normalizeMatchText(artist);
+  return (CONFIG?.variousArtistLabels || []).some(lbl => norm.includes(normalizeMatchText(lbl)));
 }
 function itemTitle(it) {
   if (!it) return "";
-  const sc = (it.sc || "").trim();
-  const tc = (it.tc || "").trim();
-  if (uiLang === "tw") {
-    if (tc && !isBadTc(sc, tc) && (!sc || toCn(tc) !== toCn(sc))) return tc;
-    return L(sc || tc);
-  }
-  return sc || toCn(tc);
+  const base = (it.sc || "").trim() || toCn((it.tc || "").trim());
+  return uiLang === "tw" ? L(base) : base;
 }
 function itemCreator(it) {
   if (!it) return "";
-  const raw = (it.creator || "").trim();
-  const rawTc = (it.creatorTc || "").trim();
-  if (!raw && !rawTc) return "";
-  if (uiLang === "tw") {
-    if (rawTc && !isBadTc(raw, rawTc) && (!raw || toCn(rawTc) !== toCn(raw))) return rawTc;
-    const parts = raw.split(/\s*\/\s*/);
-    if (parts.length === 2 && toCn(parts[0]) === toCn(parts[1])) return L(parts[0]);
-    return L(raw || rawTc);
-  }
-  const parts = raw.split(/\s*\/\s*/);
-  if (parts.length === 2 && toCn(parts[0]) === toCn(parts[1])) return toCn(parts[0]);
-  return raw ? toCn(raw) : toCn(rawTc);
+  const base = (it.creator || "").trim() || toCn((it.creatorTc || "").trim());
+  if (!base) return "";
+  const parts = base.split(/\s*\/\s*/);
+  const deduped = parts.length === 2 && toCn(parts[0]) === toCn(parts[1]) ? parts[0] : base;
+  return uiLang === "tw" ? L(deduped) : deduped;
 }
 
 function brandHTML() { return BRAND.map((c, i) => `<span class="${i === 1 || i === 3 ? "hl" : ""}">${L(c)}</span>`).join("") + `<span class="hl">${L("个")}</span>`; }
 function cnYear(y) {
-  const map = uiLang === "tw" ? "〇壹貳參肆伍陸柒捌玖" : "〇壹贰叁肆伍陆柒捌玖";
-  return /^\d{4}$/.test(y) ? y.replace(/\d/g, d => map[d]) : L("经典");
+  const digits = L("〇壹贰叁肆伍陆柒捌玖");
+  return /^\d{4}$/.test(y) ? y.replace(/\d/g, d => digits[d]) : L("经典");
 }
 function hash(s) { let h = 0; for (const c of (s || "")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
 function toast(m) { const t = $("toast"); t.textContent = m; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 2600); }
 function openModal(h) { $("mbody").innerHTML = h; $("modal").hidden = false; }
-function closeModal() { if (playingEl && $("mbody").contains(playingEl)) stopAudio(); $("modal").hidden = true; $("mbody").innerHTML = ""; }
+function closeModal() { $("modal").hidden = true; $("mbody").innerHTML = ""; }
 
 let _actx = null;
 function playSfx(kind) {
@@ -271,7 +277,7 @@ async function ensureCatalogLoaded(cat) {
   if (CATALOG_PROMISES[cat]) return CATALOG_PROMISES[cat];
   CATALOG_PROMISES[cat] = (async () => {
     try {
-      const r = await fetch(`./data/${cat}.json?v=25`);
+      const r = await fetch(`./data/${cat}.json${dataQuerySuffix()}`);
       if (r.ok) {
         CATALOGS[cat] = await r.json();
         Object.values(CATALOGS[cat]).flat().forEach(it => { ITEMS_BY_ID[it.id] = it; });
@@ -286,8 +292,10 @@ async function ensureCatalogLoaded(cat) {
 
 function sb() {
   try {
-    if (!SUPABASE_URL.startsWith("https://") || SUPABASE_ANON_KEY.includes("在这里填入") || !window.supabase) return null;
-    return _sb || (_sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY));
+    const url = String(CONFIG?.public?.supabaseUrl || "").trim();
+    const key = String(CONFIG?.public?.supabaseAnonKey || "").trim();
+    if (!url.startsWith("https://") || !key || !window.supabase) return null;
+    return _sb || (_sb = window.supabase.createClient(url, key));
   } catch { return null; }
 }
 
@@ -308,7 +316,7 @@ async function sendVote(cat, year, item, isDm = false) {
   const { data, error } = await cl.functions.invoke("vote", {
     body: {
       item_id: item.id, category: cat, year: Number(year),
-      title: item.sc || item.tc || "", region: item.region, genre: item.genre,
+      title: item.sc || toCn(item.tc || ""), region: item.region, genre: item.genre,
       is_dm: isDm, voter_id: voterId, turnstileToken
     }
   });
@@ -322,7 +330,7 @@ async function sendVote(cat, year, item, isDm = false) {
   return true;
 }
 
-function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}` + (FRIEND_BATTLE ? `_b${hash(location.search)}` : ""); }
+function stateKey() { return `so_v5_${curCat}_${fGenre}_${fEra}`; }
 function loadState() {
   try {
     const s = JSON.parse(ls(stateKey()));
@@ -339,10 +347,10 @@ function buildRounds() {
   return Object.keys(catData).sort().filter(y => Number(y) >= minY && Number(y) <= maxY).map(y => {
     const filtered = (catData[y] || []).filter(it => fGenre === "all" || it.genre === fGenre);
     const cacheKey = `${curCat}:${fGenre}:${y}`;
-    const locked = [S?.picks?.[y], FRIEND_BATTLE?.cat === curCat ? FRIEND_BATTLE.picks[y] : null];
+    const lockedId = S?.picks?.[y] || null;
     return {
       y,
-      items: pickUpToTen(filtered, cacheKey, locked)
+      items: pickUpToTen(filtered, cacheKey, lockedId)
     };
   }).filter(r => r.items.length > 0);
 }
@@ -382,7 +390,6 @@ function showTriviaFor(it, year) {
 }
 
 function stopAudio(keepSeq = false) {
-  playToken++;
   clearTimeout(seqSkipTimer);
   if (!keepSeq) seqActive = false;
   au.pause();
@@ -397,25 +404,33 @@ function stopAudio(keepSeq = false) {
 
 async function resolveAudioUrl(el, it, forceRefresh = false) {
   if (it.previewUrl && !forceRefresh) return it.previewUrl;
-  const titleQuery = (it.sc || it.tc || "").trim();
+  const titleQuery = (it.sc || toCn(it.tc || "")).trim();
   if (!titleQuery) return "";
-  const artist = (it.creator || "").split(/[/|、]/)[0].trim();
-  const countries = it.region === "HK" ? ["HK", "TW", "US"] : ["TW", "HK", "US"];
+  const artist = (it.creator || toCn(it.creatorTc || "")).split(/[/|、&]/)[0].trim();
+  const countries =
+    it.region === "HK"
+      ? (CONFIG?.music?.hkFirstStores || ["HK", "TW", "US"])
+      : (CONFIG?.music?.stores || ["TW", "HK", "US"]);
+  const badPatterns = CONFIG?.badVersionPatterns;
+  const badRe = Array.isArray(badPatterns) && badPatterns.length ? new RegExp(badPatterns.join("|"), "i") : null;
+  const qNorm = normalizeMatchText(titleQuery);
+  const aNorm = normalizeMatchText(artist);
+  const various = isVariousArtist(artist);
+
   for (const country of countries) {
     try {
-      const q = encodeURIComponent(artist === "群星" || !artist ? titleQuery : `${titleQuery} ${artist}`);
-      const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=${country}&entity=song&limit=5`);
+      const q = encodeURIComponent(various || !artist ? titleQuery : `${titleQuery} ${artist}`);
+      const limit = CONFIG?.music?.searchLimit || 10;
+      const res = await fetch(`https://itunes.apple.com/search?term=${q}&country=${country}&entity=song&limit=${limit}`);
       if (!res.ok) continue;
       const json = await res.json();
-      const norm = s => String(s || "").toLowerCase().replace(/[\s·•:：\-—_()（）《》.,!?'\"，！？、。]+/g, "");
-      const qNorms = [it.sc, it.tc].map(norm).filter(Boolean);
-      const aNorm = norm(artist);
       const hit = json.results?.find(r => {
         if (!r.previewUrl) return false;
-        const tn = norm(r.trackName);
-        const an = norm(r.artistName);
-        const titleOk = qNorms.some(q => tn === q || (q.length >= 2 && (tn.includes(q) || q.includes(tn))));
-        const artistOk = !aNorm || aNorm === "群星" || an.includes(aNorm) || aNorm.includes(an);
+        if (badRe && badRe.test(toCn(`${r.trackName || ""} ${r.collectionName || ""}`))) return false;
+        const tn = normalizeMatchText(r.trackName);
+        const an = normalizeMatchText(r.artistName);
+        const titleOk = qNorm && (tn === qNorm || (qNorm.length >= 2 && (tn.includes(qNorm) || qNorm.includes(tn))));
+        const artistOk = !aNorm || various || an.includes(aNorm) || aNorm.includes(an);
         return titleOk && artistOk;
       });
       if (hit) {
@@ -435,7 +450,6 @@ async function resolveAudioUrl(el, it, forceRefresh = false) {
 
 async function playSong(el, it, fromSeq = false) {
   stopAudio(fromSeq);
-  const token = playToken;
   if (muted) {
     if (fromSeq) {
       seqActive = false;
@@ -449,7 +463,6 @@ async function playSong(el, it, fromSeq = false) {
   if (btn) btn.textContent = "…";
   const hadCachedUrl = Boolean(it.previewUrl);
   let url = await resolveAudioUrl(el, it, false);
-  if (token !== playToken) { if (btn) btn.textContent = "▶"; return false; }
   if (!url) {
     if (btn) btn.textContent = "▶";
     if (!fromSeq) toast(L("未找到官方试听"));
@@ -467,10 +480,8 @@ async function playSong(el, it, fromSeq = false) {
     playingEl = el;
     return true;
   } catch (err) {
-    if (token !== playToken) { if (btn) btn.textContent = "▶"; return false; }
     if (hadCachedUrl && err?.name !== "NotAllowedError") {
       url = await resolveAudioUrl(el, it, true);
-      if (token !== playToken) return false;
       if (url) {
         au.src = url;
         try {
@@ -511,7 +522,6 @@ function updateSeqBanner(html, show = true, showControls = false) {
   const nb = $("seqNextBtn");
   if (nb) nb.onclick = () => {
     const nextIdx = seqIdx + 1;
-    seqActive = true;
     stopAudio(true);
     runMusicSequenceStep(nextIdx);
   };
@@ -550,7 +560,7 @@ async function runMusicSequenceStep(idx) {
   const hasMore = idx + 1 < r.items.length;
   updateSeqBanner(`${escHtml(L("盲盒试听揭晓中"))}：${escHtml(L("第"))} ${idx + 1} / ${r.items.length} ${escHtml(L("首"))} · 《${escHtml(itemTitle(it))}》— ${escHtml(itemCreator(it))}`, true, hasMore);
   const ok = await playSong(card, it, true);
-  if (!seqActive || seqIdx !== idx) return;
+  if (!seqActive) return;
 
   if (!ok && !muted) {
     updateSeqBanner(`⏭ 《${escHtml(itemTitle(it))}》${escHtml(L("暂缺试听源，即将揭晓下一首..."))}`, true, false);
@@ -583,7 +593,7 @@ function fastRevealAll() {
 
 function openTrailer(it, year) {
   const title = escHtml(itemTitle(it));
-  const qTitle = it.sc || it.tc || "";
+  const qTitle = it.sc || toCn(it.tc || "");
   const bili = `https://search.bilibili.com/all?keyword=${encodeURIComponent(qTitle + " 预告片")}`;
   const yt = `https://www.youtube.com/results?search_query=${encodeURIComponent(qTitle + " 预告片 trailer")}`;
   const rawKey = it.trailerKey || it.videoId || it.youtubeId || "";
@@ -626,12 +636,12 @@ function fxLoop() {
 function buildCard(it, i, ctx, year, totalVotes, showVotes) {
   const el = document.createElement("div"); el.className = "card";
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const rawName = it.sc || it.tc || "";
+  const rawName = it.sc || toCn(it.tc || "");
   const h = hash(rawName) % 360;
   const emoji = catMeta.emojis[(i * 3 + hash(rawName)) % catMeta.emojis.length];
   const bg = design === "b" ? ` style="background:linear-gradient(135deg,hsl(${h},45%,20%),hsl(${(h+50)%360},45%,12%))"` : "";
   const isTall = curCat !== "music";
-  const regLabel = (REGIONS.find(r => r[0] === it.region) || ["", it.region])[1];
+  const regLabel = regionLabel(it.region);
   const vCount = votesMap[`${curCat}_${year}_${it.id}`]?.save_count || 0;
   const pct = totalVotes > 0 ? Math.round((vCount / totalVotes) * 1000) / 10 : 0;
 
@@ -684,7 +694,7 @@ function buildCard(it, i, ctx, year, totalVotes, showVotes) {
 
 function renderNav() {
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
+  const catName = L(catMeta.sc);
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
 
   document.body.dataset.design = design;
@@ -692,8 +702,11 @@ function renderNav() {
   const rankBtn = $("rankBtn"), dmNavBtn = $("dmNavBtn"), langBtn = $("langBtn"), muteBtn = $("muteBtn");
   if (rankBtn) { rankBtn.textContent = "🏆"; rankBtn.title = L("榜单"); rankBtn.setAttribute("aria-label", L("榜单")); }
   if (dmNavBtn) { dmNavBtn.textContent = "⚔️"; dmNavBtn.title = L("决斗"); dmNavBtn.setAttribute("aria-label", L("决斗")); }
-  if (langBtn) { langBtn.textContent = uiLang === "tw" ? "简" : "繁"; langBtn.title = uiLang === "tw" ? "切换简体" : "切換繁體"; }
-  if (muteBtn) { muteBtn.textContent = muted ? "🔇" : "🔊"; muteBtn.title = muted ? L("开启声音") : L("静音"); }
+  if (langBtn) {
+    langBtn.textContent = uiLang === "tw" ? "简" : "繁";
+    langBtn.title = L(uiLang === "tw" ? "切换简体" : "切换繁体");
+  }
+  if (muteBtn) { muteBtn.textContent = muted ? "🔇" : "🔊"; muteBtn.title = L(muted ? "开启声音" : "静音"); }
 
   document.title = L("只能留一个") + " · " + catName + ` ${eraMeta[3]}–${eraMeta[4]}`;
   document.documentElement.lang = uiLang === "tw" ? "zh-Hant" : "zh-CN";
@@ -735,7 +748,7 @@ async function renderPlay(instant) {
 
   const g = $("grid"); g.innerHTML = "";
   const wizardOpen = !$("wizardOverlay").hidden;
-  const isSeqMusic = curCat === "music" && !showVotes && !instant && !wizardOpen && $("modal").hidden;
+  const isSeqMusic = curCat === "music" && !showVotes && !instant && !wizardOpen;
 
   r.items.forEach((it, i) => {
     const el = buildCard(it, i, "round", r.y, totalVotes, showVotes);
@@ -764,20 +777,21 @@ async function renderPlay(instant) {
 }
 
 function computeDecadeTitle(list) {
-  const regCount = { HK: 0, TW: 0, CN: 0, MO: 0 };
-  const genCount = {};
+  const regCount = Object.create(null);
+  const genCount = Object.create(null);
   list.forEach(p => {
-    regCount[p.s.region] = (regCount[p.s.region] || 0) + 1;
-    genCount[p.s.genre] = (genCount[p.s.genre] || 0) + 1;
+    if (p.s.region) regCount[p.s.region] = (regCount[p.s.region] || 0) + 1;
+    if (p.s.genre) genCount[p.s.genre] = (genCount[p.s.genre] || 0) + 1;
   });
   const n = list.length || 1;
-  let mainTitle = "中港澳台全能品鉴家";
-  if (regCount.HK / n >= 0.55) mainTitle = "港风黄金一代";
-  else if (regCount.TW / n >= 0.55) mainTitle = "宝岛文艺浪漫派";
-  else if (regCount.CN / n >= 0.55) mainTitle = "内地时代见证者";
+  const topRegEntry = Object.entries(regCount).sort((a, b) => b[1] - a[1])[0];
+  let mainTitle = "全能品鉴家";
+  if (topRegEntry && topRegEntry[1] / n >= 0.55) {
+    mainTitle = `${regionLabel(topRegEntry[0])}经典控`;
+  }
   const topG = Object.entries(genCount).sort((a, b) => b[1] - a[1])[0]?.[0];
   const gName = (GENRES_BY_CAT[curCat] || []).find(g => g[0] === topG)?.[1] || "";
-  return gName && topG !== "all" ? `${mainTitle} · ${gName}控` : mainTitle;
+  return gName && topG !== "all" ? `${mainTitle} · ${gName}` : mainTitle;
 }
 
 function openHalftimeModal(decadeStart, decadeEnd, decadePicks) {
@@ -834,11 +848,12 @@ function advanceRound() {
   view = S.round >= ROUNDS.length ? "result" : "play";
   render(false);
 
-  if (view === "play" && [1989, 1999, 2009, 2019].includes(finishedYear)) {
+  if (view === "play" && Number.isInteger(finishedYear) && finishedYear % 10 === 9) {
     const dStart = finishedYear - 9;
     const decadePicks = pickList().filter(p => Number(p.y) >= dStart && Number(p.y) <= finishedYear);
     if (decadePicks.length >= 1) {
-      openHalftimeModal(dStart, finishedYear, decadePicks);
+      stopAudio();
+      setTimeout(() => openHalftimeModal(dStart, finishedYear, decadePicks), 220);
     }
   }
 }
@@ -879,15 +894,16 @@ function pickList() {
 }
 
 async function computeTasteStats(list) {
-  const reg = { HK: 0, TW: 0, CN: 0, MO: 0 };
-  list.forEach(p => { reg[p.s.region] = (reg[p.s.region] || 0) + 1; });
+  const reg = Object.create(null);
+  list.forEach(p => {
+    const r = p.s.region;
+    if (r) reg[r] = (reg[r] || 0) + 1;
+  });
   const n = list.length || 1;
-  const regPct = {
-    HK: Math.round((reg.HK / n) * 100),
-    TW: Math.round((reg.TW / n) * 100),
-    CN: Math.round((reg.CN / n) * 100),
-    MO: Math.round((reg.MO / n) * 100)
-  };
+  const regPct = Object.create(null);
+  for (const code of CONFIG?.allowedRegions || Object.keys(reg)) {
+    regPct[code] = Math.round(((reg[code] || 0) / n) * 100);
+  }
   let syncPct = null;
   const cl = sb();
   if (cl && list.length) {
@@ -933,15 +949,16 @@ async function renderResult() {
     $("picks").appendChild(statBox);
 
     computeTasteStats(list).then(st => {
+      const regHtml = Object.entries(st.regPct)
+        .filter(([, pct]) => pct > 0)
+        .sort((a, b) => b[1] - a[1])
+        .map(([code, pct]) => `<span>${escHtml(L(regionLabel(code)))} <b>${pct}%</b></span>`)
+        .join("");
+
       statBox.innerHTML = `
         <div style="font-size:12px;opacity:.72;">${escHtml(L("专属品味鉴定"))}</div>
         <div style="font-size:19px;font-weight:900;color:var(--acc);margin:3px 0 10px;">🏅 ${escHtml(L(st.title))}</div>
-        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px;">
-          <span>🇭🇰 ${escHtml(L("含港量"))} <b>${st.regPct.HK}%</b></span>
-          <span>🇹🇼 ${escHtml(L("含台量"))} <b>${st.regPct.TW}%</b></span>
-          <span>🇨🇳 ${escHtml(L("含陆量"))} <b>${st.regPct.CN}%</b></span>
-          ${st.regPct.MO ? `<span>🇲🇴 ${escHtml(L("含澳量"))} <b>${st.regPct.MO}%</b></span>` : ""}
-        </div>
+        <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:13px;">${regHtml}</div>
         <div style="margin-top:8px;font-size:13px;">
           🌍 ${escHtml(L("全网大众同步率"))}：<b>${st.syncPct != null ? st.syncPct + "%" : "--"}</b>
           <span style="opacity:.75;margin-left:6px;">(${escHtml(L(st.syncLabel))})</span>
@@ -1055,14 +1072,12 @@ async function renderChamp() {
   const T = THEMES[design]; $("cup").textContent = T.champ; $("champTitle").textContent = L("唯一的幸存者");
   const p = pool[0]; dmChampion = p;
   if (p) {
+    playSfx("win");
+    await sendVote(curCat, p.y, p.s, true);
     $("champCard").innerHTML = `<div class="pickrow"><div class="y">${escHtml(p.y)}</div><img class="rart" alt=""/><div class="t"><b>${escHtml(itemTitle(p.s))}</b><small>${escHtml(itemCreator(p.s))}</small></div></div>`;
     const img = $("champCard").querySelector(".rart");
     if (p.s.poster) { img.src = p.s.poster; img.classList.add("loaded"); }
-    if (p !== dmVoted) {
-      dmVoted = p; playSfx("win");
-      if (design === "b") burst(innerWidth / 2, innerHeight / 2);
-      sendVote(curCat, p.y, p.s, true);
-    }
+    if (design === "b") burst(innerWidth / 2, innerHeight / 2);
   } else $("champCard").innerHTML = "";
   $("champPosterBtn").textContent = L("📥 导出冠军海报 (PNG)");
   $("backBtn").textContent = S.round < ROUNDS.length ? L("↩ 继续下一十年") : L("↩ 返回名单");
@@ -1102,7 +1117,7 @@ function openWizard(battleMode = false) {
 
     const catCards = CATS.map(c => `
       <button class="wopt ${c.id === tmpCat ? "on" : ""}" data-wc="${c.id}">
-        <b>${c.icon} ${escHtml(uiLang === "tw" ? c.tc : c.sc)}</b>
+        <b>${c.icon} ${escHtml(L(c.sc))}</b>
         <small>${escHtml(L(c.desc))}</small>
       </button>
     `).join("");
@@ -1184,12 +1199,17 @@ function openWizard(battleMode = false) {
 
       $("wizGoBtn").disabled = true;
       await ensureCatalogLoaded(tmpCat);
-      if (!CATALOGS[tmpCat]) { toast(L("数据加载失败，请重试")); $("wizGoBtn").disabled = false; return; }
 
       curCat = tmpCat; fGenre = tmpGenre; fEra = tmpEra;
       ls("so_cat", curCat); ls("so_genre", fGenre); ls("so_era", fEra);
 
-      S = loadState();
+      if (battleMode && FRIEND_BATTLE) {
+        pausedAfterVote = false;
+        S = { round: 0, picks: {} };
+        persist();
+      } else {
+        S = loadState();
+      }
       ROUNDS = buildRounds();
       if (S.round < 0) S.round = 0;
       sel = null;
@@ -1210,7 +1230,6 @@ function openWizard(battleMode = false) {
   drawWiz();
 }
 
-/* 排行榜带 60 秒内存缓存，防止连续点击耗尽数据库流量 */
 async function openRankings(tab = curRankTab) {
   curRankTab = tab;
   await ensureCatalogLoaded(curCat);
@@ -1225,7 +1244,7 @@ async function openRankings(tab = curRankTab) {
     for (const tb of $("mbody").querySelectorAll("[data-rtab]")) tb.onclick = () => openRankings(tb.dataset.rtab);
   };
 
-  if (!cl) { openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("请先在 app.js 填入 Supabase 密钥。"))}</div>`); bindTabs(); return; }
+  if (!cl) { openModal(`<h3>🏆 ${escHtml(L("全球排行榜"))}</h3>${tabsHtml}<div class="note">${escHtml(L("排行榜服务未配置。"))}</div>`); bindTabs(); return; }
 
   const ck = `${curCat}_${tab}`;
   let data = null;
@@ -1256,7 +1275,7 @@ async function openRankings(tab = curRankTab) {
       <div class="pickrow" data-rid="${escHtml(it.item_id)}" data-ry="${escHtml(it.year)}" style="cursor:pointer">
         <div class="y">#${idx + 1} · ${escHtml(it.year)}</div>
         ${poster ? `<img class="rart loaded" src="${escHtml(poster)}" alt=""/>` : ""}
-        <div class="t"><b>${escHtml(title)}</b><small>${escHtml(L((REGIONS.find(r => r[0] === it.region) || ["", it.region])[1]))}</small></div>
+        <div class="t"><b>${escHtml(title)}</b><small>${escHtml(L(regionLabel(it.region)))}</small></div>
         <div class="glob">${escHtml(stat)}</div>
       </div>`;
   }).join("");
@@ -1304,7 +1323,7 @@ async function exportSharePoster(champ) {
   ctx.strokeStyle = pal.border; ctx.lineWidth = 4; ctx.strokeRect(36, 36, 1008, 1848);
 
   const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
-  const catName = uiLang === "tw" ? catMeta.tc : catMeta.sc;
+  const catName = L(catMeta.sc);
   const eraMeta = ERAS.find(e => e[0] === fEra) || ERAS[0];
 
   ctx.fillStyle = pal.ac; ctx.font = "bold 34px sans-serif";
@@ -1331,13 +1350,17 @@ async function exportSharePoster(champ) {
   ctx.fillStyle = pal.fg; ctx.font = "bold 30px sans-serif";
   ctx.fillText(`📊 ${L("文化基因成分")}`, 108, 646);
 
-  const bars = [[L("含港量"), stats.regPct.HK, pal.ac], [L("含台量"), stats.regPct.TW, pal.ac2], [L("含陆量"), stats.regPct.CN, "#10b981"]];
-  bars.forEach(([label, pct, col], idx) => {
+  const barColors = [pal.ac, pal.ac2, "#10b981"];
+  const topRegions = Object.entries(stats.regPct)
+    .filter(([, pct]) => pct > 0)
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3);
+  topRegions.forEach(([code, pct], idx) => {
     const x = 108 + idx * 296;
     ctx.fillStyle = pal.muted; ctx.font = "24px sans-serif";
-    ctx.fillText(`${label} ${pct}%`, x, 702);
+    ctx.fillText(`${L(regionLabel(code))} ${pct}%`, x, 702);
     ctx.fillStyle = pal.border; ctx.fillRect(x, 718, 250, 14);
-    ctx.fillStyle = col; ctx.fillRect(x, 718, Math.round(250 * pct / 100), 14);
+    ctx.fillStyle = barColors[idx % barColors.length]; ctx.fillRect(x, 718, Math.round(250 * pct / 100), 14);
   });
 
   ctx.fillStyle = pal.fg; ctx.font = "bold 28px sans-serif";
@@ -1347,7 +1370,8 @@ async function exportSharePoster(champ) {
   ctx.fillStyle = pal.ac; ctx.font = "bold 30px sans-serif";
   ctx.fillText(`📜 ${L("我的保留清单")} (${list.length} ${L("年")})`, 76, 906);
 
-  const picksShow = list.length <= 16 ? list : Array.from({ length: 16 }, (_, i) => list[Math.round(i * (list.length - 1) / 15)]);
+  const step = Math.max(1, Math.floor(list.length / 16));
+  const picksShow = list.filter((_, i) => i % step === 0).slice(0, 16);
   picksShow.forEach((p, idx) => {
     const col = idx % 2, row = Math.floor(idx / 2);
     const x = 76 + col * 476, y = 970 + row * 100;
@@ -1511,7 +1535,16 @@ document.addEventListener("keydown", e => {
   }
 });
 
-(() => {
+(async () => {
+  try {
+    const cfgRes = await fetch("./data/config.json", { cache: "no-cache" });
+    if (cfgRes.ok) {
+      CONFIG = await cfgRes.json();
+      buildRegionsList();
+    }
+  } catch {}
+
+  FRIEND_BATTLE = parseBattleParam();
   const initialCat = FRIEND_BATTLE ? FRIEND_BATTLE.cat : curCat;
   if (FRIEND_BATTLE) {
     curCat = FRIEND_BATTLE.cat;
@@ -1532,7 +1565,7 @@ document.addEventListener("keydown", e => {
 
   (async () => {
     try {
-      const tr = await fetch("./data/trivia.json?v=25");
+      const tr = await fetch(`./data/trivia.json${dataQuerySuffix()}`);
       if (tr.ok) TRIVIA = await tr.json();
     } catch {}
   })();
