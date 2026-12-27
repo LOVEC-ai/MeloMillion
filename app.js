@@ -2,7 +2,7 @@ let CONFIG = null;
 let REGIONS = [["all", "全部"]];
 
 const PLAYERS = [
-  { id: "phono", era: "1980", icon: "📯", name: "留声机", spec: "78 RPM 黑胶 · 发条齿轮 · 离心调速器", desc: "摇柄给发条上弦，调速盘控制毛毡制动与飞球张角" },
+  { id: "phono", era: "1980", icon: "📯", name: "留声机", spec: "78 RPM 黑胶 · 铜喇叭号筒", desc: "全自动旋转黑胶与铜号筒声场" },
   { id: "radio", era: "1990", icon: "📻", name: "晶体管收音机", spec: "AM 540–1620kHz · 电池调频", desc: "转动调频旋钮或滑动刻度盘，扫过沙沙干扰锁定电台" },
   { id: "cassette", era: "2000", icon: "📼", name: "便携磁带机", spec: "立体声磁带 · 温暖中频", desc: "弹开磁带仓插入磁带，双卷盘旋转并支持快进倒带" },
   { id: "cd", era: "2010", icon: "💿", name: "CD 播放器", spec: "16-bit DAC · 5Hz–20kHz · 90dB · 0.004%", desc: "水平托盘载入光盘，VFD 荧光屏与遥控器直选曲" },
@@ -70,8 +70,7 @@ au.muted = muted;
 au.preservesPitch = false;
 
 /* Hardware simulation state */
-let phonoSpring = 88, phonoTargetRpm = 78, phonoRpm = 0, phonoDiscAngle = 0, phonoCrankAngle = 0, phonoGearAngle = 0;
-let phonoAutoWind = true, phonoHoldWind = false, phonoBrake = false, phonoCutaway = true, phonoLastTick = 0, phonoRaf = null;
+let phonoDiscAngle = 0, phonoRaf = null;
 let radioOn = true, radioFreq = 560, radioTuneQ = 1, radioLockTimer = null, radioGlideRaf = null;
 let cassOpen = false, cassMode = "stop", flutterTimer = null;
 let cdOpen = false, cdReading = false, cdTimer = null;
@@ -87,16 +86,6 @@ function playerForYear(y) {
   if (n < 2010) return "cassette";
   if (n < 2020) return "cd";
   return "dap";
-}
-
-function buildGearSvg(id, cx, cy, r, teeth, fill) {
-  let parts = "";
-  for (let i = 0; i < teeth; i++) {
-    const a = (360 / teeth) * i;
-    parts += `<rect x="${cx - 2.3}" y="${cy - r - 3.6}" width="4.6" height="5.5" rx="0.8" fill="${fill}" transform="rotate(${a} ${cx} ${cy})"/>`;
-  }
-  const spokes = [0, 60, 120].map(a => `<line x1="${cx - r + 4}" y1="${cy}" x2="${cx + r - 4}" y2="${cy}" stroke="#2c1d0e" stroke-width="2.4" transform="rotate(${a} ${cx} ${cy})"/>`).join("");
-  return `<g id="${id}"><circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#593a14" stroke-width="1.2"/>${parts}<circle cx="${cx}" cy="${cy}" r="${Math.max(4, r - 6)}" fill="#26180c" opacity="0.72"/>${spokes}<circle cx="${cx}" cy="${cy}" r="4.2" fill="#f1ca78" stroke="#3c250c" stroke-width="1"/></g>`;
 }
 
 /* OpenCC pure automatic Simplified <-> Traditional conversion */
@@ -216,9 +205,7 @@ function playFoley(kind) {
     o.connect(g); g.connect(ctx.destination);
     o.start(t + delay); o.stop(t + delay + dur + 0.02);
   };
-  if (kind === "crank") tone(210, 0.02, "triangle", 0.036, 0, 115);
-  else if (kind === "switch") tone(900, 0.02, "square", 0.04, 0, 260);
-  else if (kind === "brake") tone(280, 0.07, "sawtooth", 0.028, 0, 95);
+  if (kind === "switch") tone(900, 0.02, "square", 0.04, 0, 260);
   else if (kind === "eject") { tone(260, 0.08, "sawtooth", 0.04, 0, 110); tone(520, 0.06, "triangle", 0.05, 0.09, 310); }
   else if (kind === "insert") { tone(180, 0.07, "square", 0.04, 0, 95); tone(380, 0.06, "triangle", 0.04, 0.05); }
   else if (kind === "cdTray") tone(210, 0.28, "sine", 0.035, 0, 260);
@@ -248,7 +235,6 @@ function stopAudio(keepSeq = false) {
   try { au.currentTime = 0; } catch {}
   au.playbackRate = 1;
   au.volume = muted ? 0 : 1;
-  phonoRpm = 0;
   cassMode = "stop";
   syncHardwareVisuals();
 }
@@ -423,41 +409,6 @@ async function resolveAudioUrl(it, forceRefresh = false) {
   return "";
 }
 
-function updatePhonoMechanicsDom() {
-  const disc = $("phonoDisc");
-  if (disc) disc.style.transform = `rotate(${phonoDiscAngle}deg)`;
-  const gA = $("phonoGearA"), gB = $("phonoGearB"), gC = $("phonoGearC");
-  if (gA) gA.setAttribute("transform", `rotate(${phonoGearAngle} 118 56)`);
-  if (gB) gB.setAttribute("transform", `rotate(${-phonoGearAngle * 1.5} 156 48)`);
-  if (gC) gC.setAttribute("transform", `rotate(${phonoGearAngle * 2.2} 184 64)`);
-  const springCoil = $("phonoSpringCoil");
-  if (springCoil) {
-    const sc = 0.72 + (phonoSpring / 100) * 0.28;
-    springCoil.setAttribute("transform", `translate(54 56) scale(${sc}) rotate(${phonoSpring * 2.2}) translate(-54 -56)`);
-  }
-  const spread = clamp((phonoRpm / 95) * 20, 0, 22);
-  const lift = clamp((phonoRpm / 95) * 14, 0, 15);
-  const lwX = 242 - spread * 0.7, rwX = 270 + spread * 0.7;
-  const wY = 50 - lift * 0.35;
-  const flY = 76 - lift;
-  const gL = $("phonoGovL"), gR = $("phonoGovR"), bL = $("phonoGovBarL"), bR = $("phonoGovBarR"), fl = $("phonoFlange"), fp = $("phonoFeltPad");
-  if (gL) { gL.setAttribute("cx", lwX.toFixed(1)); gL.setAttribute("cy", wY.toFixed(1)); }
-  if (gR) { gR.setAttribute("cx", rwX.toFixed(1)); gR.setAttribute("cy", wY.toFixed(1)); }
-  if (bL) bL.setAttribute("d", `M 256 22 Q ${lwX.toFixed(1)} ${wY.toFixed(1)} 256 ${flY.toFixed(1)}`);
-  if (bR) bR.setAttribute("d", `M 256 22 Q ${rwX.toFixed(1)} ${wY.toFixed(1)} 256 ${flY.toFixed(1)}`);
-  if (fl) fl.setAttribute("y", (flY - 3).toFixed(1));
-  if (fp) {
-    const sf = (phonoTargetRpm - 55) / 40;
-    fp.setAttribute("y", (58 + sf * 14).toFixed(1));
-  }
-  const crankArm = $("phonoCrankArm");
-  if (crankArm) crankArm.style.transform = `rotate(${phonoCrankAngle}deg)`;
-  const rpmEl = $("phonoRpm");
-  if (rpmEl) rpmEl.textContent = `${Math.round(phonoRpm)} RPM`;
-  const spEl = $("phonoSpringVal");
-  if (spEl) spEl.textContent = `${L("发条")} ${Math.round(phonoSpring)}%`;
-}
-
 function startEraEngine() {
   if (phonoRaf) { cancelAnimationFrame(phonoRaf); phonoRaf = null; }
   if (flutterTimer) { clearInterval(flutterTimer); flutterTimer = null; }
@@ -465,45 +416,18 @@ function startEraEngine() {
 
   if (activePlayer === "phono") {
     au.volume = muted ? 0 : 0.92;
-    if (phonoAutoWind && phonoSpring < 55) phonoSpring = 88;
+    au.playbackRate = 1;
     let lastT = performance.now();
     const tick = (now) => {
       if (activePlayer !== "phono" || au.paused) { phonoRaf = null; return; }
       const dt = Math.min(0.08, (now - lastT) / 1000);
       lastT = now;
-
-      if (phonoHoldWind) {
-        phonoSpring = clamp(phonoSpring + dt * 42, 0, 100);
-      } else if (phonoAutoWind) {
-        phonoSpring = clamp(phonoSpring + (82 - phonoSpring) * dt * 1.4, 0, 100);
-      } else if (!phonoBrake && phonoRpm > 8) {
-        phonoSpring = Math.max(0, phonoSpring - dt * 1.8);
-      }
-
-      const canDrive = !phonoBrake && phonoSpring > 1;
-      const desired = canDrive ? phonoTargetRpm * (phonoSpring < 15 ? phonoSpring / 15 : 1) : 0;
-      const accel = desired > phonoRpm ? 4.2 : (phonoBrake ? 6.5 : 1.8);
-      phonoRpm += (desired - phonoRpm) * Math.min(1, dt * accel);
-      if (phonoRpm < 1 && desired === 0) phonoRpm = 0;
-
-      const rate = clamp(phonoRpm / 78, 0.42, 1.45);
-      au.playbackRate = rate;
-      setAmbient("phono", phonoRpm > 8 ? 0.055 + 0.032 * (rate / 1.4) : 0);
-
-      phonoDiscAngle = (phonoDiscAngle + phonoRpm * dt * 2.2) % 360;
-      phonoGearAngle = (phonoGearAngle + phonoRpm * dt * 1.7) % 360;
-      if (phonoAutoWind && !phonoHoldWind && phonoRpm > 8) {
-        phonoCrankAngle = (phonoCrankAngle + dt * 95) % 360;
-      }
-      updatePhonoMechanicsDom();
-
-      if (phonoRpm < 10 && !canDrive) {
-        au.pause();
-        stopAmbient();
-        syncHardwareVisuals();
-        phonoRaf = null;
-        return;
-      }
+      // Subtle authentic mechanical wobble
+      au.playbackRate = 1 + 0.005 * Math.sin(now / 420);
+      setAmbient("phono", 0.072);
+      phonoDiscAngle = (phonoDiscAngle + dt * 168) % 360;
+      const disc = $("phonoDisc");
+      if (disc) disc.style.transform = `rotate(${phonoDiscAngle}deg)`;
       phonoRaf = requestAnimationFrame(tick);
     };
     phonoRaf = requestAnimationFrame(tick);
@@ -561,17 +485,6 @@ async function playCurrentTrack(it, isManual = false, fromSeq = false) {
   if (activePlayer === "radio" && !radioOn) {
     if (isManual) toast(L("收音机电源未打开，请先点 POWER"));
     return false;
-  }
-  if (activePlayer === "phono") {
-    if (phonoBrake) {
-      if (isManual) toast(L("刹车已拉下，请先释放 BRAKE"));
-      return false;
-    }
-    if (phonoSpring < 5 && !phonoAutoWind) {
-      if (isManual) toast(L("发条已耗尽，请摇动曲柄上发条或打开自动上弦"));
-      return false;
-    }
-    if (phonoRpm < 25) phonoRpm = phonoTargetRpm * 0.82;
   }
 
   const hadCached = Boolean(it.previewUrl);
@@ -634,11 +547,6 @@ function togglePlayPause() {
     cassMode = "stop";
     syncHardwareVisuals();
   } else {
-    if (activePlayer === "phono") {
-      phonoBrake = false;
-      if (phonoSpring < 15 && phonoAutoWind) phonoSpring = 88;
-      if (phonoRpm < 25) phonoRpm = phonoTargetRpm * 0.85;
-    }
     seqActive = autoSeq;
     seqBannerMsg = "";
     playCurrentTrack(it, true, autoSeq);
@@ -697,19 +605,95 @@ function applyRadioTuneFromDrag() {
 }
 
 /* ============================================================
-   Visual sync & slim autoplay bar
+   Gramophone queue drawer (modal)
    ============================================================ */
+function openPhonoQueueModal() {
+  const r = ROUNDS[S.round]; if (!r) return;
+  revealedAll = true;
+  const picked = getPickedIndex(r);
+  const showVotes = picked != null;
+  const totalVotes = r.items.reduce((s, it) => s + (votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0), 0);
+  const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+  const rows = r.items.map((it, i) => {
+    const vCount = votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0;
+    const pct = totalVotes > 0 ? Math.round((vCount / totalVotes) * 100) : 0;
+    const em = catMeta.emojis[(i * 3 + hash(it.sc || "")) % catMeta.emojis.length];
+    return `
+      <div class="pickrow" data-pq="${i}" style="${i === sel ? "border-color:var(--acc)" : ""}">
+        <div class="y">${String(i + 1).padStart(2, "0")}${i === picked ? " ✓" : ""}</div>
+        ${it.poster ? `<img class="rart loaded" src="${escHtml(it.poster)}" alt=""/>` : `<div class="tthumb">${em}</div>`}
+        <div class="t"><b>${escHtml(itemTitle(it))}</b><small>${escHtml(itemCreator(it))} · ${escHtml(L(regionLabel(it.region)))}</small></div>
+        ${showVotes ? `<span class="glob">${pct}% (${vCount})</span>` : `<button class="play" type="button">${curCat === "music" ? "▶" : "🎬"}</button>`}
+      </div>`;
+  }).join("");
+  openModal(`<h3>${escHtml(r.y)} · ${escHtml(L("本年唱片队列"))} (${r.items.length})</h3><div style="max-height:60vh;overflow:auto">${rows}</div>`);
+  $("mbody").querySelectorAll("[data-pq]").forEach(row => {
+    row.onclick = () => {
+      const idx = Number(row.dataset.pq);
+      closeModal();
+      selectTrack(idx, true, autoSeq);
+    };
+  });
+  syncHardwareVisuals();
+}
+
+/* ============================================================
+   Visual sync & autoplay bars
+   ============================================================ */
+function buildTriviaHtml(it, year) {
+  let battleHtml = "";
+  if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && FRIEND_BATTLE.picks[year]) {
+    const fid = FRIEND_BATTLE.picks[year], fItem = ITEMS_BY_ID[fid];
+    if (fItem) {
+      const same = fid === it.id;
+      battleHtml = `<div style="margin-bottom:5px;padding:5px 9px;border-radius:7px;background:${same ? "rgba(16,185,129,.18)" : "rgba(244,63,94,.18)"};font-weight:700;font-size:12px">
+        ${same ? `🤝 ${escHtml(L("默契！好友这一年也留了"))}《${escHtml(itemTitle(fItem))}》` : `💥 ${escHtml(L("分歧！好友这一年选的是"))}《${escHtml(itemTitle(fItem))}》`}
+      </div>`;
+    }
+  }
+  if (TRIVIA[it.id]) return `${battleHtml}<b>💡 ${escHtml(L("作品冷知识"))} · 《${escHtml(itemTitle(it))}》</b>：${escHtml(L(TRIVIA[it.id]))}`;
+  return `${battleHtml}<b>💡 《${escHtml(itemTitle(it))}》(${escHtml(year)})</b> · ${escHtml(itemCreator(it))}`;
+}
+
+function showTriviaFor(it, year) {
+  const box = $("triviaBox");
+  if (!it) {
+    if (box) box.hidden = true;
+    const gp = $("phonoTriviaSlot"); if (gp) gp.hidden = true;
+    return;
+  }
+  const html = buildTriviaHtml(it, year);
+  if (box) { box.hidden = false; box.innerHTML = `<div class="tb-inner">${html}</div>`; }
+  const gp = $("phonoTriviaSlot");
+  if (gp) { gp.hidden = false; gp.innerHTML = html; }
+}
+
 function syncSeqBar() {
-  const bar = $("seqBar"); if (!bar) return;
   const r = ROUNDS[S.round];
-  if (curCat !== "music" || view !== "play" || !r) { bar.hidden = true; return; }
-  bar.hidden = false;
-  const it = sel != null ? r.items[sel] : null;
+  const it = r && sel != null ? r.items[sel] : null;
   const playing = !au.paused;
   const pct = au.duration ? clamp((au.currentTime / au.duration) * 100, 0, 100) : 0;
   const msg = seqBannerMsg || (it
-    ? `${seqActive ? L("自动连播") : L("当前曲目")} ${(sel ?? 0) + 1} / ${r.items.length} · 《${itemTitle(it)}》`
-    : L("点击任意曲目开始试听"));
+    ? `${seqActive ? L("自动连播") : L("当前曲目")} ${(sel ?? 0) + 1} / ${r?.items.length || 0} · 《${itemTitle(it)}》`
+    : L("点击开始试听"));
+
+  // Sync integrated Gramophone progress bar
+  if (activePlayer === "phono") {
+    const pDot = $("phonoSeqDot"), pMsg = $("phonoSeqMsg"), pTime = $("phonoSeqTime"), pFill = $("phonoSeqFill"), pAuto = $("phonoSeqAutoBtn"), pNext = $("phonoSeqNextBtn");
+    const strip = $("phonoSeqStrip");
+    if (strip) strip.hidden = curCat !== "music";
+    if (pDot) pDot.classList.toggle("paused", !playing);
+    if (pMsg) pMsg.textContent = msg;
+    if (pTime) pTime.textContent = `${fmtTime(au.currentTime)} / ${fmtTime(au.duration || 30)}`;
+    if (pFill) pFill.style.width = `${pct}%`;
+    if (pAuto) { pAuto.classList.toggle("on", autoSeq); pAuto.textContent = `🔁 ${L(autoSeq ? "连播: 开" : "连播: 关")}`; }
+    if (pNext) pNext.textContent = `⏭ ${L("下一首")}`;
+  }
+
+  // Sync external seqBar (used by Radio / Cassette / CD / DAP)
+  const bar = $("seqBar"); if (!bar) return;
+  if (curCat !== "music" || view !== "play" || !r || activePlayer === "phono") { bar.hidden = true; return; }
+  bar.hidden = false;
 
   if (!bar.dataset.ready) {
     bar.dataset.ready = "1";
@@ -723,24 +707,8 @@ function syncSeqBar() {
         </div>
       </div>
       <div class="seq-prog"><div class="seq-fill" id="seqFill"></div></div>`;
-    $("seqAutoBtn").onclick = () => {
-      autoSeq = !autoSeq;
-      ls("so_autoseq", autoSeq ? "1" : "0");
-      seqActive = autoSeq && !au.paused;
-      seqBannerMsg = "";
-      syncSeqBar();
-      if (autoSeq && au.paused && curCat === "music") {
-        const curR = ROUNDS[S.round];
-        if (curR) selectTrack(sel ?? 0, true, true);
-      }
-    };
-    $("seqNextBtn").onclick = () => {
-      const curR = ROUNDS[S.round]; if (!curR) return;
-      const nextIdx = ((sel ?? -1) + 1) % curR.items.length;
-      seqActive = autoSeq;
-      seqBannerMsg = "";
-      selectTrack(nextIdx, true, autoSeq);
-    };
+    $("seqAutoBtn").onclick = toggleAutoSeqMode;
+    $("seqNextBtn").onclick = jumpNextTrack;
   }
 
   $("seqDot").classList.toggle("paused", !playing);
@@ -753,53 +721,100 @@ function syncSeqBar() {
   $("seqNextBtn").textContent = `⏭ ${L("下一首")}`;
 }
 
+function toggleAutoSeqMode() {
+  autoSeq = !autoSeq;
+  ls("so_autoseq", autoSeq ? "1" : "0");
+  seqActive = autoSeq && !au.paused;
+  seqBannerMsg = "";
+  syncSeqBar();
+  if (autoSeq && au.paused && curCat === "music") {
+    const curR = ROUNDS[S.round];
+    if (curR) selectTrack(sel ?? 0, true, true);
+  }
+}
+function jumpNextTrack() {
+  const curR = ROUNDS[S.round]; if (!curR) return;
+  const nextIdx = ((sel ?? -1) + 1) % curR.items.length;
+  seqActive = autoSeq;
+  seqBannerMsg = "";
+  selectTrack(nextIdx, true, autoSeq);
+}
+function jumpPrevTrack() {
+  const curR = ROUNDS[S.round]; if (!curR) return;
+  const prevIdx = ((sel ?? 0) - 1 + curR.items.length) % curR.items.length;
+  seqActive = autoSeq;
+  seqBannerMsg = "";
+  selectTrack(prevIdx, true, autoSeq);
+}
+
 function syncHardwareVisuals() {
   const r = ROUNDS[S.round];
   const it = r && sel != null ? r.items[sel] : null;
   const playing = !au.paused && curCat === "music";
   const pct = au.duration ? clamp((au.currentTime / au.duration) * 100, 0, 100) : 0;
   const picked = getPickedIndex(r);
+  const showVotes = picked != null;
 
   document.querySelectorAll("#trackRack .titem").forEach((el, idx) => {
     el.classList.toggle("active", idx === sel);
     el.classList.toggle("voted", idx === picked);
-    const showBlind = curCat === "music" && picked == null && !revealedAll && idx > revealedMax && idx !== sel;
+    const showBlind = curCat === "music" && !showVotes && !revealedAll && idx > revealedMax && idx !== sel;
     el.classList.toggle("blind", showBlind);
   });
 
   if (activePlayer === "phono") {
-    const tonearm = $("phonoTonearm"), horn = $("phonoHornSvg"), lbl = $("phonoLabel");
+    const tonearm = $("phonoTonearm"), waves = $("phonoWaves"), lbl = $("phonoLabel");
     if (tonearm) {
-      const deg = playing && !phonoBrake ? 30 + (pct / 100) * 18 : 14;
+      const deg = playing ? 36 + (pct / 100) * 20 : 24;
       tonearm.style.transform = `rotate(${deg.toFixed(1)}deg)`;
     }
-    if (horn) horn.classList.toggle("vibe", playing && phonoRpm > 10);
+    if (waves) waves.classList.toggle("on", playing);
     if (lbl) {
       const nextSrc = it?.poster || "";
       if (lbl.dataset.src !== nextSrc || lbl.dataset.title !== (it?.sc || "")) {
         lbl.dataset.src = nextSrc;
         lbl.dataset.title = it?.sc || "";
-        lbl.innerHTML = nextSrc ? `<img src="${escHtml(nextSrc)}" alt=""/>` : escHtml(it ? itemTitle(it).slice(0, 6) : "78RPM");
+        lbl.innerHTML = nextSrc ? `<img src="${escHtml(nextSrc)}" alt=""/>` : escHtml(it ? itemTitle(it).slice(0, 6) : "78");
       }
     }
-    const playBtn = $("phonoPlayBtn");
-    if (playBtn) playBtn.textContent = playing ? "⏸ " + L("抬针") : "▶ " + L("落针");
-    const brakeBtn = $("phonoBrakeBtn");
-    if (brakeBtn) {
-      brakeBtn.classList.toggle("on", phonoBrake);
-      brakeBtn.textContent = phonoBrake ? "🛑 " + L("刹车中") : "🎚 " + L("刹车");
+    const pCard = $("phonoNowCard");
+    if (pCard) pCard.classList.toggle("voted", sel != null && sel === picked);
+    const pArt = $("phonoNowArt"), pInfo = $("phonoNowInfo");
+    const isBlind = curCat === "music" && !showVotes && !revealedAll && (sel ?? 0) > revealedMax;
+    if (pArt) {
+      pArt.classList.toggle("blind", isBlind);
+      const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+      const em = it ? catMeta.emojis[hash(it.sc || "") % catMeta.emojis.length] : "🎵";
+      const src = it?.poster || "";
+      if (pArt.dataset.src !== src) {
+        pArt.dataset.src = src;
+        pArt.innerHTML = src ? `<img src="${escHtml(src)}" alt=""/>` : em;
+      }
     }
-    const windBtn = $("phonoWindBtn");
-    if (windBtn) {
-      windBtn.classList.toggle("on", phonoAutoWind);
-      windBtn.textContent = phonoAutoWind ? "⚙ " + L("自动发条") : "⚙ " + L("纯手摇");
+    if (pInfo) pInfo.classList.toggle("blind", isBlind);
+    const pTitle = $("phonoNowTitle"), pSub = $("phonoNowSub"), pReg = $("phonoNowReg"), pQ = $("phonoQpill"), pVbar = $("phonoNowVbar");
+    if (pTitle) pTitle.textContent = it ? itemTitle(it) : "";
+    if (pSub) pSub.textContent = it ? itemCreator(it) : "";
+    if (pReg) pReg.textContent = it ? L(regionLabel(it.region)) : "";
+    if (pQ && r) pQ.textContent = `${(sel ?? 0) + 1} / ${r.items.length} · ${L("队列")}`;
+    if (pVbar && r && it) {
+      if (showVotes) {
+        const tot = r.items.reduce((s, x) => s + (votesMap[`${curCat}_${r.y}_${x.id}`]?.save_count || 0), 0);
+        const cnt = votesMap[`${curCat}_${r.y}_${it.id}`]?.save_count || 0;
+        const vpct = tot > 0 ? Math.round((cnt / tot) * 100) : 0;
+        pVbar.hidden = false;
+        pVbar.innerHTML = `<span class="gram-vtrack"><i style="width:${vpct}%"></i></span><span>${vpct}% (${cnt} ${escHtml(L("票"))})</span>`;
+      } else {
+        pVbar.hidden = true;
+      }
     }
-    const cutBtn = $("phonoCutawayBtn");
-    if (cutBtn) {
-      cutBtn.classList.toggle("on", phonoCutaway);
-      cutBtn.textContent = phonoCutaway ? "🔍 " + L("透视机芯") : "🪵 " + L("实木柜面");
+    const pBtn = $("phonoPlayBtn");
+    if (pBtn) {
+      pBtn.textContent = curCat === "music" ? (playing ? "⏸" : "▶") : "🎬";
+      pBtn.title = curCat === "music" ? L(playing ? "抬针暂停" : "落针播放") : L("观看预告片");
     }
-    updatePhonoMechanicsDom();
+    const trBtn = $("phonoTrailerBtn");
+    if (trBtn) trBtn.hidden = curCat === "music";
   } else if (activePlayer === "radio") {
     const needle = $("radioNeedle"), fVal = $("radioFreqVal"), pLed = $("radioPowerLed"), tLed = $("radioTunedLed");
     const grille = $("radioGrille"), scale = $("radioScale"), nowT = $("radioNowTitle"), nowS = $("radioNowSub"), kDot = $("radioKnobDot");
@@ -970,9 +985,6 @@ function selectTrack(idx, autoPlay = true, fromSeq = false) {
     return;
   } else if (activePlayer === "phono") {
     playFoley("switch");
-    phonoBrake = false;
-    if (phonoAutoWind && phonoSpring < 45) phonoSpring = 88;
-    if (phonoAutoWind && phonoRpm < 45) phonoRpm = phonoTargetRpm * 0.85;
   } else if (activePlayer === "dap") {
     playFoley("wheelTick");
     if (dapMenuMode) { dapMenuMode = false; renderPlayerDeck(); }
@@ -980,11 +992,7 @@ function selectTrack(idx, autoPlay = true, fromSeq = false) {
 
   syncHardwareVisuals();
   if (autoPlay && curCat === "music") {
-    if (activePlayer === "phono" && !phonoAutoWind && phonoSpring < 5) {
-      toast(L("发条已耗尽，请摇动曲柄上发条或打开自动发条"));
-    } else {
-      playCurrentTrack(it, !fromSeq, fromSeq);
-    }
+    playCurrentTrack(it, !fromSeq, fromSeq);
   }
 }
 
@@ -995,104 +1003,107 @@ function renderPlayerDeck() {
   const it = sel != null ? r.items[sel] : null;
   const meta = PLAYERS.find(p => p.id === activePlayer) || PLAYERS[0];
   document.body.dataset.player = activePlayer;
-  $("eraTag").textContent = `${meta.icon} ${L(meta.name)} (${meta.era}) · ${L(meta.spec)}`;
+  $("eraTag").textContent = activePlayer === "phono" ? "" : `${meta.icon} ${L(meta.name)} (${meta.era}) · ${L(meta.spec)}`;
   const rackHtml = buildRackHtml(r);
 
   if (activePlayer === "phono") {
-    const motorHtml = phonoCutaway
-      ? `<svg class="phono-cutaway" viewBox="0 0 320 112" aria-label="Gramophone clockwork cutaway">
-          <defs>
-            <linearGradient id="brassBar" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#8b5d1e"/><stop offset="50%" stop-color="#f0c875"/><stop offset="100%" stop-color="#7a4f16"/></linearGradient>
-          </defs>
-          <circle cx="54" cy="56" r="32" fill="#2d2015" stroke="#c8943c" stroke-width="2.5"/>
-          <g id="phonoSpringCoil">
-            <path d="M54 56 m-2,0 a2,2 0 1,0 4,0 a5,5 0 1,0 -10,0 a9,9 0 1,0 18,0 a13,13 0 1,0 -26,0 a17,17 0 1,0 34,0 a21,21 0 1,0 -42,0 a25,25 0 1,0 50,0" fill="none" stroke="#a6b2c0" stroke-width="2.2"/>
-          </g>
-          <circle cx="54" cy="56" r="5" fill="#e7be6b" stroke="#2c1a08" stroke-width="1"/>
-          <line x1="184" y1="64" x2="256" y2="64" stroke="url(#brassBar)" stroke-width="3"/>
-          ${buildGearSvg("phonoGearA", 118, 56, 20, 12, "#c8963e")}
-          ${buildGearSvg("phonoGearB", 156, 48, 13, 8, "#d9ae5a")}
-          ${buildGearSvg("phonoGearC", 184, 64, 11, 8, "#b88232")}
-          <rect x="253" y="13" width="6" height="84" rx="2" fill="url(#brassBar)"/>
-          <rect x="247" y="18" width="18" height="6" rx="2" fill="#d9b060" stroke="#3c240c" stroke-width="1"/>
-          <path id="phonoGovBarL" d="M 256 22 Q 242 50 256 76" fill="none" stroke="#bfc8d2" stroke-width="1.8"/>
-          <path id="phonoGovBarR" d="M 256 22 Q 270 50 256 76" fill="none" stroke="#bfc8d2" stroke-width="1.8"/>
-          <circle id="phonoGovL" cx="242" cy="50" r="6.5" fill="#e5bd6a" stroke="#3b230b" stroke-width="1.3"/>
-          <circle id="phonoGovR" cx="270" cy="50" r="6.5" fill="#e5bd6a" stroke="#3b230b" stroke-width="1.3"/>
-          <rect id="phonoFlange" x="244" y="73" width="24" height="6" rx="2" fill="#d9b060" stroke="#3c240c" stroke-width="1"/>
-          <rect id="phonoFeltPad" x="276" y="66" width="12" height="5" rx="1.5" fill="#d65a40" stroke="#f4d6b8" stroke-width="0.8"/>
-          <line x1="288" y1="68" x2="306" y2="68" stroke="#c8943c" stroke-width="2"/>
-          <text x="54" y="105" text-anchor="middle" font-size="8.5" fill="#c9a565" font-family="monospace">SPRING</text>
-          <text x="150" y="105" text-anchor="middle" font-size="8.5" fill="#c9a565" font-family="monospace">GEAR TRAIN</text>
-          <text x="258" y="105" text-anchor="middle" font-size="8.5" fill="#c9a565" font-family="monospace">GOVERNOR</text>
-        </svg>`
-      : `<div class="phono-solid-plate"><div>GRAMOPHONE · ${meta.era}</div><small>SPRING MOTOR · 78 RPM · BRASS HORN</small></div>`;
-
+    const catMeta = CATS.find(c => c.id === curCat) || CATS[0];
+    const em = it ? catMeta.emojis[hash(it.sc || "") % catMeta.emojis.length] : "🎵";
     deck.innerHTML = `
       <div class="hw-shell hw-phono">
-        <div class="hw-grid">
-          <div class="phono-stage">
-            <div class="phono-top-row">
-              <span class="spec-pill">GRAMOPHONE · 78 RPM</span>
-              <div class="phono-stats">
-                <span id="phonoRpm">${Math.round(phonoRpm)} RPM</span>
-                <span id="phonoSpringVal">${escHtml(L("发条"))} ${Math.round(phonoSpring)}%</span>
-              </div>
+        <div class="gram-top">
+          <svg class="gram-svg-back" viewBox="0 0 560 248" aria-hidden="true">
+            <defs>
+              <linearGradient id="gramWood" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#6b3e1b"/><stop offset="55%" stop-color="#44250f"/><stop offset="100%" stop-color="#2a1507"/></linearGradient>
+              <linearGradient id="gramBrass" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#f5d282"/><stop offset="50%" stop-color="#c38e37"/><stop offset="100%" stop-color="#764b13"/></linearGradient>
+              <radialGradient id="gramBell" cx="44%" cy="46%" r="58%"><stop offset="0%" stop-color="#1b0c02"/><stop offset="26%" stop-color="#6c3e0d"/><stop offset="68%" stop-color="#eab95e"/><stop offset="100%" stop-color="#8b5a19"/></radialGradient>
+            </defs>
+            <!-- Wooden plinth deck -->
+            <rect x="64" y="16" width="322" height="218" rx="22" fill="url(#gramWood)" stroke="#b8883a" stroke-width="3"/>
+            <rect x="74" y="26" width="302" height="198" rx="16" fill="none" stroke="rgba(245,210,130,.28)" stroke-width="1.2"/>
+            <!-- Corner rivets -->
+            <circle cx="82" cy="34" r="3.5" fill="url(#gramBrass)"/>
+            <circle cx="368" cy="34" r="3.5" fill="url(#gramBrass)"/>
+            <circle cx="82" cy="216" r="3.5" fill="url(#gramBrass)"/>
+            <circle cx="368" cy="216" r="3.5" fill="url(#gramBrass)"/>
+            <!-- Brass platter rim under disc -->
+            <circle cx="200" cy="126" r="101" fill="#2d2015" stroke="url(#gramBrass)" stroke-width="4"/>
+            <!-- Tonearm rest post outside outer disc edge -->
+            <circle cx="299" cy="185" r="7" fill="url(#gramBrass)" stroke="#2d1a08" stroke-width="1.5"/>
+            <circle cx="299" cy="185" r="2.5" fill="#2d1a08"/>
+            <!-- Rear mounting bracket & flared morning-glory brass horn (zero overlap with disc) -->
+            <path d="M 352 66 C 378 46, 404 44, 434 56 L 444 74 C 412 66, 382 68, 356 80 Z" fill="url(#gramBrass)" stroke="#5b370d" stroke-width="1.6"/>
+            <ellipse cx="478" cy="66" rx="46" ry="52" transform="rotate(-12 478 66)" fill="url(#gramBell)" stroke="#f6d58b" stroke-width="2.8"/>
+            <path d="M438 30 L468 58 M462 15 L476 54 M496 16 L484 55 M519 37 L489 62 M522 72 L490 68 M510 104 L483 75 M472 117 L477 77" stroke="rgba(45,22,4,.36)" stroke-width="1.6"/>
+            <ellipse cx="468" cy="66" rx="12" ry="15" transform="rotate(-12 468 66)" fill="#180a02"/>
+            <!-- Sound waves radiating from horn bell -->
+            <g id="phonoWaves" fill="none" stroke="#f5cf7c" stroke-width="2.6" stroke-linecap="round">
+              <path d="M 529 48 Q 539 66 529 84"/>
+              <path d="M 538 37 Q 553 66 538 95" opacity=".75"/>
+              <path d="M 547 26 Q 566 66 547 106" opacity=".45"/>
+            </g>
+          </svg>
+          <div class="gram-disc" id="phonoDisc">
+            <div class="gram-label" id="phonoLabel" data-src="${escHtml(it?.poster || "")}" data-title="${escHtml(it?.sc || "")}">
+              ${it?.poster ? `<img src="${escHtml(it.poster)}" alt=""/>` : escHtml(it ? itemTitle(it).slice(0, 6) : "78")}
             </div>
-            <div class="phono-deck-stage">
-              <div class="phono-platter-svg-wrap">
-                <svg class="phono-horn-svg" id="phonoHornSvg" viewBox="0 0 140 140" aria-hidden="true">
-                  <defs>
-                    <radialGradient id="hornBell" cx="55%" cy="42%" r="55%">
-                      <stop offset="0%" stop-color="#2b1605"/>
-                      <stop offset="28%" stop-color="#8b5518"/>
-                      <stop offset="68%" stop-color="#e9bc65"/>
-                      <stop offset="100%" stop-color="#744612"/>
-                    </radialGradient>
-                  </defs>
-                  <path d="M22 118 Q48 92 78 62" fill="none" stroke="#9b6928" stroke-width="14" stroke-linecap="round"/>
-                  <ellipse cx="86" cy="54" rx="46" ry="44" transform="rotate(-14 86 54)" fill="url(#hornBell)" stroke="#f3cb78" stroke-width="2.5"/>
-                  <path d="M52 28 L76 58 M72 14 L84 52 M100 13 L92 50 M122 28 L98 56 M129 56 L98 62 M116 84 L92 68 M78 96 L84 68" stroke="rgba(60,30,5,.38)" stroke-width="1.6"/>
-                  <ellipse cx="82" cy="58" rx="11" ry="11" fill="#1b0d03"/>
-                </svg>
-                <div class="phono-disc" id="phonoDisc">
-                  <div class="phono-label" id="phonoLabel" data-src="${escHtml(it?.poster || "")}" data-title="${escHtml(it?.sc || "")}">
-                    ${it?.poster ? `<img src="${escHtml(it.poster)}" alt=""/>` : escHtml(it ? itemTitle(it).slice(0, 6) : "78RPM")}
-                  </div>
+          </div>
+          <svg class="gram-svg-front" viewBox="0 0 560 248" aria-hidden="true">
+            <circle cx="352" cy="66" r="14" fill="url(#gramBrass)" stroke="#4e2e0b" stroke-width="2"/>
+            <circle cx="352" cy="66" r="5" fill="#2d1a08"/>
+            <g id="phonoTonearm" style="transform:rotate(24deg)">
+              <line x1="352" y1="66" x2="352" y2="188" stroke="#e9bd64" stroke-width="8.5" stroke-linecap="round"/>
+              <line x1="352" y1="66" x2="352" y2="188" stroke="#623d10" stroke-width="2" stroke-linecap="round" opacity=".45"/>
+              <circle cx="352" cy="196" r="14" fill="#d9ab54" stroke="#3e2409" stroke-width="2"/>
+              <circle cx="352" cy="196" r="8.5" fill="#f3e6ca" opacity=".88"/>
+              <line x1="352" y1="204" x2="352" y2="213" stroke="#e2eaf2" stroke-width="2.2" stroke-linecap="round"/>
+            </g>
+          </svg>
+        </div>
+
+        <div class="gram-cabinet">
+          <div class="gram-deck-stack">
+            <div class="gram-stack-bg2"></div>
+            <div class="gram-stack-bg1"></div>
+            <div class="gram-now-card" id="phonoNowCard">
+              <div class="gram-now-art" id="phonoNowArt" data-src="${escHtml(it?.poster || "")}">${it?.poster ? `<img src="${escHtml(it.poster)}" alt=""/>` : em}</div>
+              <div class="gram-now-info" id="phonoNowInfo">
+                <div class="gram-now-meta">
+                  <span class="gram-qpill" id="phonoQpill" title="${escHtml(L("查看本年全部曲目"))}">${(sel ?? 0) + 1} / ${r.items.length} · ${escHtml(L("队列"))}</span>
+                  <span id="phonoNowReg">${it ? escHtml(L(regionLabel(it.region))) : ""}</span>
+                  <button type="button" class="tr-btn" id="phonoTrailerBtn" ${curCat === "music" ? "hidden" : ""}>🎬 ${escHtml(L("预告"))}</button>
                 </div>
-                <svg class="phono-arm-svg" viewBox="0 0 236 176" aria-hidden="true">
-                  <circle cx="194" cy="42" r="12" fill="#9c6c27" stroke="#f0c772" stroke-width="2"/>
-                  <g id="phonoTonearm" style="transform:rotate(14deg)">
-                    <line x1="194" y1="42" x2="194" y2="128" stroke="#e4b65e" stroke-width="7" stroke-linecap="round"/>
-                    <line x1="194" y1="42" x2="194" y2="128" stroke="#5f3c11" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
-                    <circle cx="194" cy="136" r="12.5" fill="#d9ab54" stroke="#3f260a" stroke-width="2"/>
-                    <circle cx="194" cy="136" r="7.5" fill="#f3e6ca" opacity=".82"/>
-                    <line x1="194" y1="143" x2="194" y2="152" stroke="#dce4ec" stroke-width="2" stroke-linecap="round"/>
-                  </g>
-                </svg>
+                <div class="gram-now-title" id="phonoNowTitle">${it ? escHtml(itemTitle(it)) : ""}</div>
+                <div class="gram-now-sub" id="phonoNowSub">${it ? escHtml(itemCreator(it)) : ""}</div>
+                <div class="gram-vbar" id="phonoNowVbar" hidden></div>
               </div>
-            </div>
-            <div class="phono-cabinet">${motorHtml}</div>
-            <div class="phono-controls-row">
-              <div class="phono-crank" id="phonoCrank" title="${escHtml(L("拖拽转圈或按住摇柄给发条上弦"))}">
-                <div class="crank-arm" id="phonoCrankArm"><div class="crank-knob"></div></div>
-              </div>
-              <div class="phono-sliders">
-                <label class="phono-speed-line">
-                  <span>${escHtml(L("调速"))}</span>
-                  <input type="range" id="phonoSpeed" min="55" max="95" step="1" value="${phonoTargetRpm}"/>
-                  <span id="phonoTargetLbl">${phonoTargetRpm}</span>
-                </label>
-                <div class="phono-btn-group">
-                  <button type="button" class="hw-btn" id="phonoPlayBtn">▶ ${escHtml(L("落针"))}</button>
-                  <button type="button" class="hw-btn ${phonoBrake ? "on" : ""}" id="phonoBrakeBtn">🎚 ${escHtml(L("刹车"))}</button>
-                  <button type="button" class="hw-btn ${phonoAutoWind ? "on" : ""}" id="phonoWindBtn">⚙ ${escHtml(L("自动发条"))}</button>
-                  <button type="button" class="hw-btn ${phonoCutaway ? "on" : ""}" id="phonoCutawayBtn">${phonoCutaway ? "🔍 " + escHtml(L("透视机芯")) : "🪵 " + escHtml(L("实木柜面"))}</button>
-                </div>
+              <div class="gram-transport">
+                <button type="button" class="gram-tbtn" id="phonoPrevBtn" aria-label="${escHtml(L("上一首"))}">⏮</button>
+                <button type="button" class="gram-tbtn main" id="phonoPlayBtn" aria-label="${escHtml(L("播放"))}">${curCat === "music" ? "▶" : "🎬"}</button>
+                <button type="button" class="gram-tbtn" id="phonoNextBtn" aria-label="${escHtml(L("下一首"))}">⏭</button>
               </div>
             </div>
           </div>
-          ${rackHtml}
+
+          <div class="gram-seq-strip" id="phonoSeqStrip" ${curCat === "music" ? "" : "hidden"}>
+            <div class="gram-seq-row">
+              <div class="gram-seq-left"><span class="seq-dot" id="phonoSeqDot"></span><span id="phonoSeqMsg"></span></div>
+              <div class="gram-seq-right">
+                <span class="gram-seq-time" id="phonoSeqTime">0:00 / 0:30</span>
+                <button type="button" class="seq-btn" id="phonoSeqAutoBtn"></button>
+                <button type="button" class="seq-btn" id="phonoSeqNextBtn"></button>
+              </div>
+            </div>
+            <div class="gram-prog"><i id="phonoSeqFill"></i></div>
+          </div>
+
+          <div class="gram-trivia" id="phonoTriviaSlot" hidden></div>
+
+          <div class="gram-actions">
+            <button type="button" class="btn main" id="phonoSaveBtn"></button>
+            <button type="button" class="btn" id="phonoAllBtn">👁 ${escHtml(L("全部揭晓"))}</button>
+            <button type="button" class="btn" id="phonoResetBtn">🔄 ${escHtml(L("重置"))}</button>
+          </div>
         </div>
       </div>`;
   } else if (activePlayer === "radio") {
@@ -1248,6 +1259,7 @@ function renderPlayerDeck() {
 
   bindPlayerEvents();
   syncHardwareVisuals();
+  upd();
 }
 
 function bindPlayerEvents() {
@@ -1266,72 +1278,16 @@ function bindPlayerEvents() {
   });
 
   if (activePlayer === "phono") {
-    const crank = $("phonoCrank");
-    if (crank) {
-      let dragging = false, lastA = 0, crankKick = false;
-      const getAngle = (e) => {
-        const rc = crank.getBoundingClientRect();
-        return Math.atan2(e.clientY - (rc.top + rc.height / 2), e.clientX - (rc.left + rc.width / 2)) * (180 / Math.PI);
-      };
-      crank.onpointerdown = (e) => {
-        dragging = true; phonoHoldWind = true; crankKick = false; lastA = getAngle(e);
-        try { crank.setPointerCapture(e.pointerId); } catch {}
-        if (!phonoBrake && sel != null && au.paused && curCat === "music" && phonoSpring > 5) {
-          crankKick = true;
-          playCurrentTrack(r.items[sel], true, autoSeq);
-        }
-      };
-      crank.onpointermove = (e) => {
-        if (!dragging) return;
-        const a = getAngle(e);
-        let delta = a - lastA;
-        if (delta > 180) delta -= 360;
-        if (delta < -180) delta += 360;
-        lastA = a;
-        phonoCrankAngle = (phonoCrankAngle + delta + 360) % 360;
-        phonoSpring = clamp(phonoSpring + Math.abs(delta) * 0.14, 0, 100);
-        phonoGearAngle = (phonoGearAngle + Math.abs(delta) * 0.35) % 360;
-        if (!phonoBrake) phonoRpm = clamp(phonoRpm + Math.abs(delta) * 0.25, 0, phonoTargetRpm + 10);
-        if (Math.abs(phonoCrankAngle - phonoLastTick) > 40) { phonoLastTick = phonoCrankAngle; playFoley("crank"); }
-        if (!crankKick && !phonoBrake && phonoSpring > 10 && au.paused && sel != null && curCat === "music") {
-          crankKick = true;
-          playCurrentTrack(r.items[sel], true, autoSeq);
-        }
-        updatePhonoMechanicsDom();
-      };
-      const endDrag = () => { dragging = false; phonoHoldWind = false; };
-      crank.onpointerup = endDrag; crank.onpointercancel = endDrag;
-    }
-    const speedInput = $("phonoSpeed");
-    if (speedInput) {
-      speedInput.oninput = () => {
-        phonoTargetRpm = Number(speedInput.value) || 78;
-        const lbl = $("phonoTargetLbl"); if (lbl) lbl.textContent = String(phonoTargetRpm);
-        updatePhonoMechanicsDom();
-      };
-    }
+    $("phonoPrevBtn").onclick = jumpPrevTrack;
+    $("phonoNextBtn").onclick = jumpNextTrack;
     $("phonoPlayBtn").onclick = () => { if (sel == null) selectTrack(0, true, autoSeq); else togglePlayPause(); };
-    $("phonoBrakeBtn").onclick = () => {
-      phonoBrake = !phonoBrake;
-      playFoley("brake");
-      if (phonoBrake) {
-        seqActive = false;
-      } else if (sel != null && au.paused && curCat === "music") {
-        playCurrentTrack(r.items[sel], true, autoSeq);
-      }
-      syncHardwareVisuals();
-    };
-    $("phonoWindBtn").onclick = () => {
-      phonoAutoWind = !phonoAutoWind;
-      if (phonoAutoWind && phonoSpring < 60) phonoSpring = 88;
-      playFoley("switch");
-      syncHardwareVisuals();
-    };
-    $("phonoCutawayBtn").onclick = () => {
-      phonoCutaway = !phonoCutaway;
-      playFoley("switch");
-      renderPlayerDeck();
-    };
+    $("phonoSeqAutoBtn").onclick = toggleAutoSeqMode;
+    $("phonoSeqNextBtn").onclick = jumpNextTrack;
+    $("phonoQpill").onclick = openPhonoQueueModal;
+    $("phonoTrailerBtn").onclick = () => { if (sel != null) openTrailer(r.items[sel], r.y); };
+    $("phonoSaveBtn").onclick = doSave;
+    $("phonoAllBtn").onclick = openPhonoQueueModal;
+    $("phonoResetBtn").onclick = () => $("newBtn").click();
   } else if (activePlayer === "radio") {
     $("radioPowerBtn").onclick = () => {
       radioOn = !radioOn;
@@ -1392,15 +1348,15 @@ function bindPlayerEvents() {
     $("cdOpenBtn").onclick = () => { cdOpen = !cdOpen; playFoley("cdTray"); if (cdOpen) { seqActive = false; au.pause(); stopPlaybackEngines(); } syncHardwareVisuals(); };
     $("cdPlayBtn").onclick = () => { cdOpen = false; if (sel == null) selectTrack(0, true, autoSeq); else togglePlayPause(); };
     $("cdStopBtn").onclick = () => { playFoley("switch"); stopAudio(false); };
-    $("cdPrevBtn").onclick = () => selectTrack(((sel ?? 0) - 1 + r.items.length) % r.items.length, true, autoSeq);
-    $("cdNextBtn").onclick = () => selectTrack(((sel ?? -1) + 1) % r.items.length, true, autoSeq);
+    $("cdPrevBtn").onclick = jumpPrevTrack;
+    $("cdNextBtn").onclick = jumpNextTrack;
     document.querySelectorAll(".cd-rkey").forEach(k => {
       k.onclick = () => selectTrack(Number(k.dataset.cdnum), true, autoSeq);
     });
   } else if (activePlayer === "dap") {
     $("dapMenuBtn").onclick = () => { dapMenuMode = !dapMenuMode; dapHighlight = sel ?? 0; playFoley("wheelTick"); renderPlayerDeck(); };
-    $("dapPrevBtn").onclick = () => selectTrack(((sel ?? 0) - 1 + r.items.length) % r.items.length, true, autoSeq);
-    $("dapNextBtn").onclick = () => selectTrack(((sel ?? -1) + 1) % r.items.length, true, autoSeq);
+    $("dapPrevBtn").onclick = jumpPrevTrack;
+    $("dapNextBtn").onclick = jumpNextTrack;
     $("dapPlayBtn").onclick = () => { if (sel == null) selectTrack(0, true, autoSeq); else togglePlayPause(); };
     $("dapCenterBtn").onclick = () => {
       if (dapMenuMode) selectTrack(dapHighlight, true, autoSeq);
@@ -1460,9 +1416,9 @@ function renderEraBar() {
       au.volume = muted ? 0 : 1;
       au.playbackRate = 1;
       if (activePlayer === "radio" && r) { radioFreq = stationFreqForIndex(sel ?? 0, r.items.length); radioTuneQ = 1; }
-      if (activePlayer === "phono") { phonoBrake = false; if (phonoSpring < 45) phonoSpring = 88; if (phonoRpm < 45) phonoRpm = phonoTargetRpm; }
       playFoley("switch");
       renderPlayerDeck();
+      if (getPickedIndex(r) != null && r?.items[sel]) showTriviaFor(r.items[sel], r.y);
       if (wasPlaying) startEraEngine();
       else stopAmbient();
     };
@@ -1483,41 +1439,26 @@ function renderNav() {
   document.documentElement.lang = uiLang === "tw" ? "zh-Hant" : "zh-CN";
 }
 
-function showTriviaFor(it, year) {
-  const box = $("triviaBox"); if (!it) { box.hidden = true; return; }
-  box.hidden = false;
-  let battleHtml = "";
-  if (FRIEND_BATTLE && FRIEND_BATTLE.cat === curCat && FRIEND_BATTLE.picks[year]) {
-    const fid = FRIEND_BATTLE.picks[year], fItem = ITEMS_BY_ID[fid];
-    if (fItem) {
-      const same = fid === it.id;
-      battleHtml = `<div style="margin-bottom:6px;padding:6px 10px;border-radius:8px;background:${same ? "rgba(16,185,129,.18)" : "rgba(244,63,94,.18)"};font-weight:700;font-size:12.5px">
-        ${same ? `🤝 ${escHtml(L("默契！好友这一年也留了"))}《${escHtml(itemTitle(fItem))}》` : `💥 ${escHtml(L("分歧！好友这一年选的是"))}《${escHtml(itemTitle(fItem))}》`}
-      </div>`;
-    }
-  }
-  if (TRIVIA[it.id]) box.innerHTML = `${battleHtml}<div class="tb-head">💡 ${escHtml(L("作品冷知识"))} · 《${escHtml(itemTitle(it))}》</div><div>${escHtml(L(TRIVIA[it.id]))}</div>`;
-  else box.innerHTML = `${battleHtml}<div class="tb-head">💡 《${escHtml(itemTitle(it))}》(${escHtml(year)})</div><div style="opacity:.8">${escHtml(itemCreator(it))}</div>`;
-}
-
 function upd() {
   const r = ROUNDS[S.round];
   const pickedIdx = getPickedIndex(r);
-  if (pausedAfterVote) {
-    $("saveBtn").disabled = false;
-    $("saveBtn").textContent = (sel != null && sel !== pickedIdx)
+  const label = pausedAfterVote
+    ? ((sel != null && sel !== pickedIdx)
       ? ("🔄 " + L("改选这一部"))
-      : (S.round + 1 >= ROUNDS.length ? ("🏆 " + L("查看全部结果")) : ("➡️ " + L("继续下一年")));
-    return;
-  }
-  $("saveBtn").textContent = "💾 " + L("留下这一年");
-  $("saveBtn").disabled = !(r && sel != null && !saving);
+      : (S.round + 1 >= ROUNDS.length ? ("🏆 " + L("查看全部结果")) : ("➡️ " + L("继续下一年"))))
+    : ("💾 " + L("留下这一年"));
+  const disabled = pausedAfterVote ? false : !(r && sel != null && !saving);
+
+  const s1 = $("saveBtn");
+  if (s1) { s1.textContent = label; s1.disabled = disabled; }
+  const s2 = $("phonoSaveBtn");
+  if (s2) { s2.textContent = label; s2.disabled = disabled; }
 }
 
 async function renderPlay(triggerAutoplay = false) {
   const myToken = ++playRenderToken;
   const r = ROUNDS[S.round];
-  $("triviaBox").hidden = true;
+  const tb = $("triviaBox"); if (tb) tb.hidden = true;
   if (!r) { $("playerDeck").innerHTML = `<div class="note">${escHtml(L("当前设定下暂无作品，请点左侧 🏠 重新选择。"))}</div>`; return; }
 
   await fetchYearVotes(curCat, r.y);
@@ -1532,7 +1473,6 @@ async function renderPlay(triggerAutoplay = false) {
   radioFreq = stationFreqForIndex(sel, r.items.length);
   radioTuneQ = 1;
   cassOpen = false; cdOpen = false; cdReading = false; dapMenuMode = false;
-  if (activePlayer === "phono") { phonoBrake = false; if (phonoSpring < 45) phonoSpring = 88; }
 
   $("yearVert").textContent = cnYear(r.y);
   $("yearText").textContent = r.y;
