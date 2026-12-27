@@ -1,24 +1,25 @@
-name: Build Trivia
+name: Build Music Trivia
 
 on:
   workflow_dispatch:
     inputs:
       force_all:
-        description: "Rebuild all trivia entries (true/false)"
+        description: "Rebuild all music trivia entries (true/false)"
         required: false
-        default: "false"
+        default: false
         type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  group: build-trivia
+  group: data-pipeline
   cancel-in-progress: false
 
 jobs:
   trivia:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -26,15 +27,17 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
+
+      - name: Syntax check
+        run: node --check scripts/build-trivia.mjs
 
       - name: Install dependencies
         run: npm install opencc-js@1.4.2 --no-save --ignore-scripts
 
-      - name: Build trivia
+      - name: Build music trivia
         env:
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          FORCE_ALL: ${{ github.event.inputs.force_all || 'false' }}
+          FORCE_ALL: ${{ inputs.force_all == true && 'true' || 'false' }}
         run: node scripts/build-trivia.mjs
 
       - name: Verify repository
@@ -48,6 +51,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No trivia updates."
           else
-            git commit -m "chore: update trivia [skip ci]"
+            git commit -m "chore: update music trivia [skip ci]"
+            git pull --rebase origin "${GITHUB_REF_NAME}"
             git push
           fi
