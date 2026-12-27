@@ -4,12 +4,9 @@
     "supabaseAnonKey": "sb_publishable_h0cFGsEE1YdYMdKwTx4U6g_qXHPF2Zg",
     "turnstileSiteKey": "0x4AAAAAAGq7C9fDvOd0wjYI"
   },
-  "dataVersion": 27,
-  "categories": ["movie", "tv", "animation", "music"],
+  "dataVersion": 28,
+  "categories": ["music"],
   "idPrefix": {
-    "movie": "f",
-    "tv": "t",
-    "animation": "a",
     "music": "m"
   },
   "minYear": 1980,
@@ -23,15 +20,7 @@
     "SG": "新加坡",
     "MY": "马来西亚"
   },
-  "chineseLanguages": ["zh", "cn", "yue", "bo"],
-  "chineseRegions": ["CN", "HK", "TW", "MO", "SG", "MY"],
   "variousArtistLabels": ["群星", "港台群星", "Various Artists"],
-  "tmdb": {
-    "apiBase": "https://api.themoviedb.org/3",
-    "imageBase": "https://image.tmdb.org/t/p/w500",
-    "language": "zh-CN",
-    "delayMs": 120
-  },
   "music": {
     "stores": ["TW", "HK", "US"],
     "hkFirstStores": ["HK", "TW", "US"],
@@ -43,7 +32,7 @@
     "reportCap": 80
   },
   "allowedAudioHosts": ["apple.com", "mzstatic.com", "dzcdn.net"],
-  "allowedPosterHosts": ["image.tmdb.org", "mzstatic.com", "dzcdn.net", "i.ytimg.com"],
+  "allowedPosterHosts": ["mzstatic.com", "dzcdn.net"],
   "badVersionPatterns": [
     "\\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|re-?record(?:ed)?|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one)\\b",
     "演唱会|现场|巡演|巡回|音乐节|跨年|春晚",
