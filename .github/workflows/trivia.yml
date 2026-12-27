@@ -1,54 +1,53 @@
 name: Build Trivia
+
 on:
   workflow_dispatch:
-  schedule:
-    - cron: '0 4 * * 0'
+    inputs:
+      force_all:
+        description: "Rebuild all trivia entries (true/false)"
+        required: false
+        default: "false"
+        type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  group: data-pipeline
+  group: build-trivia
   cancel-in-progress: false
 
 jobs:
-  build:
+  trivia:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-      - name: Preflight check
-        env:
-          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          TMDB_KEY: ${{ secrets.TMDB_KEY }}
-        run: |
-          node --check scripts/build-trivia.mjs
-          if [ -z "$TMDB_API_KEY" ] && [ -z "$TMDB_KEY" ]; then
-            echo "::warning::未配置 TMDB_API_KEY，本次将仅更新音乐及已有 overview 的条目。"
-          fi
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install dependencies
+        run: npm install opencc-js@1.4.2 --no-save --ignore-scripts
 
       - name: Build trivia
         env:
           TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
-          TMDB_KEY: ${{ secrets.TMDB_KEY }}
+          FORCE_ALL: ${{ github.event.inputs.force_all || 'false' }}
         run: node scripts/build-trivia.mjs
 
-      - name: Verify data
+      - name: Verify repository
         run: node scripts/verify.mjs
 
-      - name: Commit & push changes
+      - name: Commit updated trivia
         run: |
           git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/trivia.json
-          if ! git diff --staged --quiet; then
-            git commit -m "chore: update trivia.json [skip ci]"
-            git pull --rebase origin "${GITHUB_REF_NAME}"
-            git push
+          if git diff --staged --quiet; then
+            echo "No trivia updates."
           else
-            echo "No changes to commit."
+            git commit -m "chore: update trivia [skip ci]"
+            git push
           fi
