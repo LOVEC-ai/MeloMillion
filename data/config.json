@@ -45,7 +45,7 @@
   "allowedAudioHosts": ["apple.com", "mzstatic.com", "dzcdn.net"],
   "allowedPosterHosts": ["image.tmdb.org", "mzstatic.com", "dzcdn.net", "i.ytimg.com"],
   "badVersionPatterns": [
-    "\\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|remaster(?:ed)?|re-?record(?:ed)?|reissue|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one)\\b",
+    "\\b(live|concert|tour|unplugged|acoustic|remix|karaoke|instrumental|tribute|cover|remake|re-?record(?:ed)?|demo|club mix|radio edit|dj|medley|reprise|orchestral|symphony|sing[- ]?along|off vocal|minus one)\\b",
     "演唱会|现场|巡演|巡回|音乐节|跨年|春晚",
     "我是歌手|歌手·|歌手\\s*\\d|歌手当打|声生不息|蒙面唱将|蒙面歌王|中国好声音|时光音乐会|天赐的声音",
     "嗨[,，、\\s]*唱起来",
@@ -53,9 +53,10 @@
     "伴奏|纯音乐|卡拉ok|翻唱|重唱|改编|串烧|组曲|致敬|音乐会"
   ],
   "compilationPatterns": [
-    "精选|greatest hits|best of|essential|collection|anthology|compilation|discography",
-    "全集|珍藏|真经典|极品音色|金曲|老歌|回忆",
-    "宝丽金.*系列|复黑王|101|合辑|群星|various artists",
-    "纪念[辑集]?|典藏|世纪|经典|super hits|gold|ultimate|anniversary|特别选|音色系列"
+    "\\b(greatest\\s+hits|best\\s+of|essential|collections?|anthology|compilations?|discography|super\\s+hits?|gold|ultimate|anniversary|various\\s+artists)\\b",
+    "\\b101\\s*(?:至爱|金曲|hits|classics|系列|精选)",
+    "精选|全集|珍藏|真经典|极品音色|老歌",
+    "经典[集辑选]|金曲[榜集辑选]|十大金曲|经典金曲|流行金曲|世纪[精典全]选|回忆[集辑选]|金曲回忆|宝丽金.*系列|复黑王|合辑|群星",
+    "纪念[辑集]?|典藏|特别选|音色系列"
   ]
 }
