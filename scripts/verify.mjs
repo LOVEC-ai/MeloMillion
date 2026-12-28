@@ -23,9 +23,8 @@ function isAllowedHttpsUrl(urlStr, allowedHosts) {
   }
 }
 
-console.log("=== 1. Verify data/config.json & data/overrides.json ===");
+console.log("=== 1. Verify data/config.json ===");
 const configPath = path.join("data", "config.json");
-const overridesPath = path.join("data", "overrides.json");
 let CONFIG = null;
 
 if (!fs.existsSync(configPath)) {
@@ -72,29 +71,6 @@ for (const stale of [
 ]) {
   if (fs.existsSync(stale)) {
     warn(`Leftover non-music file still exists: ${stale}`);
-  }
-}
-
-if (!fs.existsSync(overridesPath)) {
-  warn(`Missing ${overridesPath} (optional).`);
-} else {
-  try {
-    const overrides = JSON.parse(fs.readFileSync(overridesPath, "utf8"));
-    if (!overrides || typeof overrides !== "object" || Array.isArray(overrides)) {
-      fail(`${overridesPath} must be a JSON object.`);
-    } else {
-      for (const [k, v] of Object.entries(overrides)) {
-        if (!k.startsWith("music:")) {
-          warn(`${overridesPath} contains non-music entry: ${k}`);
-        }
-        if (v?.fallbackPoster && !isAllowedHttpsUrl(v.fallbackPoster, CONFIG.allowedPosterHosts)) {
-          fail(`${overridesPath} entry "${k}" has disallowed fallbackPoster URL.`);
-        }
-      }
-      console.log(`OK: data/overrides.json valid (${Object.keys(overrides).length} entries).`);
-    }
-  } catch (err) {
-    fail(`${overridesPath} JSON parse failed: ${err.message}`);
   }
 }
 
