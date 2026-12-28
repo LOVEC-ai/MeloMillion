@@ -3,49 +3,23 @@ import path from "path";
 import OpenCC from "opencc-js";
 
 const CONFIG_PATH = path.join("data", "config.json");
-const OVERRIDES_PATH = path.join("data", "overrides.json");
-
 if (!fs.existsSync(CONFIG_PATH)) {
   throw new Error(`Missing required config file: ${CONFIG_PATH}`);
 }
 
 const CONFIG = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
-const OVERRIDES = fs.existsSync(OVERRIDES_PATH)
-  ? JSON.parse(fs.readFileSync(OVERRIDES_PATH, "utf8"))
-  : {};
-
-const CATEGORIES = CONFIG.categories;
-const ID_PREFIX = CONFIG.idPrefix;
-const TMDB_BASE = CONFIG.tmdb.apiBase;
-const TMDB_IMG_BASE = CONFIG.tmdb.imageBase;
-const TMDB_LANG = CONFIG.tmdb.language;
-const TMDB_KEY = (process.env.TMDB_API_KEY || process.env.TMDB_KEY || "").trim();
+const PREFIX = CONFIG.idPrefix?.music || "m";
 
 const BAD_VERSION_RE = new RegExp(CONFIG.badVersionPatterns.join("|"), "i");
 const COMPILATION_RE = new RegExp(CONFIG.compilationPatterns.join("|"), "i");
-const CHINESE_LANGS = new Set(CONFIG.chineseLanguages);
-const CHINESE_REGIONS = new Set(CONFIG.chineseRegions);
-const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels);
+const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels || []);
 
 const rawToTc = OpenCC.Converter({ from: "cn", to: "twp" });
 const rawToSc = OpenCC.Converter({ from: "t", to: "cn" });
 
-const args = process.argv.slice(2);
-const RETRY_MISSING =
-  args.includes("--retry-missing") || process.env.RETRY_MISSING === "true";
-const ONLY_CATEGORY = (
-  args.find((a) => a.startsWith("--category="))?.split("=")[1] ||
-  process.env.ONLY_CATEGORY ||
-  ""
-).trim();
-
 let rateLimitHits = 0;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function maskSecret(url = "") {
-  return String(url).replace(/api_key=[^&]+/gi, "api_key=***");
-}
 
 function normalizeText(str = "") {
   return rawToSc(String(str))
@@ -73,41 +47,12 @@ function isBadVersion(title = "", album = "") {
   return BAD_VERSION_RE.test(rawToSc(`${title} ${album}`));
 }
 
-function isChineseOrigin(item) {
-  if (CHINESE_LANGS.has(item.original_language)) return true;
-  if (
-    Array.isArray(item.origin_country) &&
-    item.origin_country.some((c) => CHINESE_REGIONS.has(c))
-  ) {
-    return true;
-  }
-  return false;
-}
-
-function hasTitleOverlap(hit, candidates) {
-  const titles = [
-    hit?.title,
-    hit?.name,
-    hit?.original_title,
-    hit?.original_name
-  ]
-    .map(normalizeText)
-    .filter(Boolean);
-  return candidates.some(
-    (c) => c && titles.some((t) => t === c || t.includes(c) || c.includes(t))
-  );
-}
-
 async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-Hydrator/3.1" }
+        headers: { "User-Agent": "MeloMillion-Hydrator/4.0" }
       });
-
-      if (res.status === 401) {
-        throw new Error(`Authentication failed (401): ${maskSecret(url)}`);
-      }
 
       if (res.status === 429 || res.status === 403) {
         rateLimitHits++;
@@ -117,224 +62,27 @@ async function fetchJsonWithRetry(url, { retries = 3, baseDelay = 2000 } = {}) {
           await sleep(waitMs);
           continue;
         }
-        console.warn(`Rate limit exhausted (${res.status}): ${maskSecret(url)}`);
+        console.warn(`Rate limit exhausted (${res.status}): ${url}`);
         return { rateLimited: true, data: null };
       }
 
       if (!res.ok) {
         if (res.status !== 404) {
-          console.warn(`Request failed (${res.status}): ${maskSecret(url)}`);
+          console.warn(`Request failed (${res.status}): ${url}`);
         }
         return { rateLimited: false, data: null };
       }
 
       return { rateLimited: false, data: await res.json() };
     } catch (err) {
-      if (String(err?.message || "").includes("Authentication failed (401)")) throw err;
       if (attempt < retries) {
         await sleep(1500);
       } else {
-        console.warn(`Network error: ${maskSecret(url)} (${err?.message || err})`);
+        console.warn(`Network error: ${url} (${err?.message || err})`);
       }
     }
   }
   return { rateLimited: false, data: null };
-}
-
-async function verifyTmdbKey() {
-  if (!TMDB_KEY) {
-    throw new Error("Missing TMDB_API_KEY (or TMDB_KEY). Aborting to protect existing data.");
-  }
-  const { data, rateLimited } = await fetchJsonWithRetry(
-    `${TMDB_BASE}/configuration?api_key=${TMDB_KEY}`,
-    { retries: 2, baseDelay: 2000 }
-  );
-  if (rateLimited) {
-    throw new Error("TMDB /configuration preflight rate limited. Aborting.");
-  }
-  if (!data?.images) {
-    throw new Error("TMDB API preflight failed. Please check the API key and network.");
-  }
-  console.log("TMDB API key preflight passed.");
-}
-
-async function fetchTmdbById(type, id) {
-  if (!TMDB_KEY || !id) return null;
-  const { data } = await fetchJsonWithRetry(
-    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${TMDB_LANG}`
-  );
-  if (!data || !data.id) return null;
-  return { ...data, mediaType: type };
-}
-
-async function searchTmdbEndpoint(type, query, year, strictYear = true, targetTitles = []) {
-  if (!TMDB_KEY || !query) return null;
-  const url =
-    `${TMDB_BASE}/search/${type}?api_key=${TMDB_KEY}&query=${encodeURIComponent(query)}&language=${TMDB_LANG}` +
-    (strictYear && year
-      ? `&${type === "movie" ? "primary_release_year" : "first_air_date_year"}=${year}`
-      : "");
-
-  const { data } = await fetchJsonWithRetry(url);
-  if (!data?.results?.length) return null;
-
-  const normQuery = normalizeText(query);
-  const normTargets = [...new Set([normQuery, ...targetTitles.map(normalizeText)].filter(Boolean))];
-
-  const scoreCandidates = (list) =>
-    list
-      .map((r) => {
-        const title = normalizeText(r.title || r.name || "");
-        const orig = normalizeText(r.original_title || r.original_name || "");
-        const dStr = r.release_date || r.first_air_date || "";
-        const y = dStr ? Number(dStr.slice(0, 4)) : 0;
-        const yearDiff = year && y ? Math.abs(y - Number(year)) : 99;
-
-        let score = 0;
-        const exactHit = normTargets.some((t) => title === t || orig === t);
-        const partialHit = normTargets.some(
-          (t) => t.length >= 2 && (title.includes(t) || orig.includes(t))
-        );
-
-        if (exactHit) score += 100;
-        else if (partialHit) score += 40;
-        else if (title && normQuery && normQuery.includes(title) && title.length >= 2) score += 20;
-
-        if (yearDiff === 0) score += 60;
-        else if (yearDiff <= 2) score += 35;
-        else if (yearDiff <= 5) score += 10;
-        else if (yearDiff > 10) score -= 40;
-
-        if (r.poster_path) score += 20;
-        return { r, score, yearDiff, exactHit };
-      })
-      .sort((a, b) => b.score - a.score);
-
-  const chineseResults = data.results.filter(isChineseOrigin);
-  if (chineseResults.length) {
-    const best = scoreCandidates(chineseResults)[0];
-    if (best) {
-      const rejectFarYear =
-        !strictYear && year && best.yearDiff > 6 && !(best.exactHit && best.yearDiff <= 10);
-      if (!rejectFarYear && best.score >= 40) {
-        return { ...best.r, mediaType: type };
-      }
-    }
-  }
-
-  if (year) {
-    const exactFallback = scoreCandidates(data.results).find(
-      (x) => x.exactHit && x.yearDiff <= 1 && x.r.poster_path
-    );
-    if (exactFallback) {
-      return { ...exactFallback.r, mediaType: type };
-    }
-  }
-
-  return null;
-}
-
-function buildFallbackQueries(sc, tc) {
-  const out = [];
-  if (tc && tc !== sc) out.push(tc);
-
-  const stripSuffix = (s) =>
-    s
-      .replace(
-        /\s*(第[一二三四五六七八九十百\d]+[季部辑集]|续集|續集|完结篇|完結篇|剧场版|劇場版|年番|[IVX]{1,4}|[2-9])$/g,
-        ""
-      )
-      .trim();
-
-  for (const base of [sc, tc].filter(Boolean)) {
-    const stripped = stripSuffix(base);
-    if (stripped && stripped !== base) out.push(stripped);
-
-    const subMain = base.split(/[：:·]/)[0].trim();
-    if (subMain && subMain !== base && subMain.length >= 2) {
-      out.push(subMain);
-      const subStripped = stripSuffix(subMain);
-      if (subStripped && subStripped !== subMain && subStripped.length >= 2) {
-        out.push(subStripped);
-      }
-    }
-
-    if (base.includes("之")) {
-      const zhiMain = base.split("之")[0].trim();
-      if (zhiMain && zhiMain !== base && zhiMain.length >= 3) {
-        out.push(zhiMain);
-      }
-    }
-  }
-
-  return [...new Set(out)];
-}
-
-async function searchTmdbMedia(category, sc, year) {
-  const tc = rawToTc(sc);
-  const override = OVERRIDES[`${category}:${year}:${sc}`];
-  if (override?.tmdbId) {
-    return await fetchTmdbById(
-      override.tmdbType || (category === "tv" ? "tv" : "movie"),
-      override.tmdbId
-    );
-  }
-
-  const types = override?.tmdbType
-    ? [override.tmdbType]
-    : category === "movie"
-    ? ["movie"]
-    : category === "tv"
-    ? ["tv"]
-    : ["movie", "tv"];
-
-  const targetYear = override?.altYear || year;
-  const targetTitles = [override?.altQuery, sc, tc].filter(Boolean);
-  const queries = override?.altQuery
-    ? [override.altQuery, sc, ...buildFallbackQueries(sc, tc)]
-    : [sc, ...buildFallbackQueries(sc, tc)];
-
-  const uniqQueries = [...new Set(queries)];
-
-  for (const q of uniqQueries) {
-    for (const type of types) {
-      const hit = await searchTmdbEndpoint(type, q, targetYear, true, targetTitles);
-      if (hit?.poster_path) return hit;
-    }
-  }
-
-  for (const q of uniqQueries) {
-    for (const type of types) {
-      const hit = await searchTmdbEndpoint(type, q, targetYear, false, targetTitles);
-      if (hit?.poster_path) return hit;
-    }
-  }
-
-  for (const type of types) {
-    const hit = await searchTmdbEndpoint(type, sc, targetYear, false, targetTitles);
-    if (hit) return hit;
-  }
-
-  return null;
-}
-
-async function fetchTmdbDetails(type, id) {
-  if (!TMDB_KEY || !id) return null;
-  const { data } = await fetchJsonWithRetry(
-    `${TMDB_BASE}/${type}/${id}?api_key=${TMDB_KEY}&language=${TMDB_LANG}`
-  );
-  return data;
-}
-
-async function fetchTmdbTrailer(type, id) {
-  if (!TMDB_KEY || !id) return null;
-  const { data } = await fetchJsonWithRetry(
-    `${TMDB_BASE}/${type}/${id}/videos?api_key=${TMDB_KEY}`
-  );
-  const yt =
-    data?.results?.find((v) => v.site === "YouTube" && v.type === "Trailer") ||
-    data?.results?.find((v) => v.site === "YouTube");
-  return yt ? yt.key : null;
 }
 
 function isVariousArtist(rawCreator = "") {
@@ -353,7 +101,12 @@ function scoreItunesTrack(result, normTitles, normArtists, isVarious, year, coun
   if (isBadVersion(rawTrack, rawAlbum)) return -1;
 
   const yearTag = /(19\d{2}|20\d{2})/.exec(rawTrack)?.[1];
-  if (yearTag && year && Math.abs(Number(yearTag) - Number(year)) >= 5) {
+  if (
+    yearTag &&
+    !/remaster/i.test(rawTrack) &&
+    year &&
+    Math.abs(Number(yearTag) - Number(year)) >= 5
+  ) {
     return -1;
   }
 
@@ -444,7 +197,7 @@ async function fetchItunesFast(sc, creator, year, region, usedPreviewUrls = new 
         retries: 3,
         baseDelay: 4000
       });
-      if (rateLimited) await sleep(4000);
+      await sleep(rateLimited ? 4000 : 250);
       if (!data?.results?.length) continue;
 
       const ranked = data.results
@@ -457,9 +210,15 @@ async function fetchItunesFast(sc, creator, year, region, usedPreviewUrls = new 
 
       const best = ranked[0]?.r;
       if (best) {
+        const poster = best.artworkUrl100
+          ? best.artworkUrl100.replace("100x100bb", "600x600bb")
+          : null;
         return {
-          poster: best.artworkUrl100 ? best.artworkUrl100.replace("100x100bb", "600x600bb") : null,
-          previewUrl: best.previewUrl || null
+          poster: poster && isAllowedHttpsUrl(poster, CONFIG.allowedPosterHosts) ? poster : null,
+          previewUrl:
+            best.previewUrl && isAllowedHttpsUrl(best.previewUrl, CONFIG.allowedAudioHosts)
+              ? best.previewUrl
+              : null
         };
       }
     }
@@ -474,6 +233,7 @@ async function fetchDeezerTrack(sc, creator, usedPreviewUrls = new Set()) {
     .map((x) => x.trim())
     .filter(Boolean);
   const primaryArtist = artistParts[0] || "";
+  const various = isVariousArtist(creator);
   const queries = [
     `${sc} ${primaryArtist}`.trim(),
     tc && tc !== sc ? `${tc} ${rawToTc(primaryArtist)}`.trim() : "",
@@ -486,6 +246,7 @@ async function fetchDeezerTrack(sc, creator, usedPreviewUrls = new Set()) {
   for (const q of [...new Set(queries)]) {
     const url = `https://api.deezer.com/search?q=${encodeURIComponent(q)}&limit=${CONFIG.music.deezerLimit}`;
     const { data } = await fetchJsonWithRetry(url, { retries: 2, baseDelay: 1500 });
+    await sleep(200);
     const list = data?.data || [];
     if (!list.length) continue;
 
@@ -498,6 +259,7 @@ async function fetchDeezerTrack(sc, creator, usedPreviewUrls = new Set()) {
         (c) => tName && (tName === c || (c.length >= 2 && (tName.includes(c) || c.includes(tName))))
       );
       const artistOk =
+        various ||
         !normArtists.length ||
         normArtists.some((ac) => ac && (aName.includes(ac) || ac.includes(aName)));
       return titleOk && artistOk;
@@ -508,11 +270,15 @@ async function fetchDeezerTrack(sc, creator, usedPreviewUrls = new Set()) {
       candidates[0];
 
     if (hit) {
+      const poster = hit.album
+        ? hit.album.cover_xl || hit.album.cover_big || hit.album.cover_medium || null
+        : null;
       return {
-        poster: hit.album
-          ? hit.album.cover_xl || hit.album.cover_big || hit.album.cover_medium || null
-          : null,
-        previewUrl: hit.preview || null
+        poster: poster && isAllowedHttpsUrl(poster, CONFIG.allowedPosterHosts) ? poster : null,
+        previewUrl:
+          hit.preview && isAllowedHttpsUrl(hit.preview, CONFIG.allowedAudioHosts)
+            ? hit.preview
+            : null
       };
     }
   }
@@ -536,18 +302,31 @@ function parseRawItem(rawItem) {
   };
 }
 
+function buildCleanItem(id, year, parsed, poster, previewUrl) {
+  const item = {
+    id,
+    year,
+    sc: parsed.sc,
+    creator: parsed.creator,
+    poster: poster || null,
+    previewUrl: previewUrl || null
+  };
+  if (parsed.region) item.region = parsed.region;
+  if (parsed.genre) item.genre = parsed.genre;
+  return item;
+}
+
 function writeJsonAtomic(filePath, data) {
   const tmpPath = `${filePath}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf8");
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2) + "\n", "utf8");
   fs.renameSync(tmpPath, filePath);
 }
 
-async function processCategory(category, missingReport) {
-  const rawPath = path.join("data", "raw", `${category}.json`);
-  const outPath = path.join("data", `${category}.json`);
+async function processMusic(missingReport) {
+  const rawPath = path.join("data", "raw", "music.json");
+  const outPath = path.join("data", "music.json");
   if (!fs.existsSync(rawPath)) {
-    console.warn(`Raw file not found: ${rawPath}`);
-    return;
+    throw new Error(`Missing required raw file: ${rawPath}. Aborting to protect existing data.`);
   }
 
   const rawData = JSON.parse(fs.readFileSync(rawPath, "utf8"));
@@ -562,38 +341,38 @@ async function processCategory(category, missingReport) {
 
   const duplicatePreviewKeys = new Set();
   const usedPreviewUrls = new Set();
-  if (category === "music") {
-    const counts = new Map();
-    for (const list of Object.values(existingData)) {
-      if (!Array.isArray(list)) continue;
-      for (const item of list) {
-        if (!item?.previewUrl) continue;
-        const k = previewKey(item.previewUrl);
-        if (k) counts.set(k, (counts.get(k) || 0) + 1);
-      }
-    }
-    for (const [k, c] of counts.entries()) {
-      if (c > 1) duplicatePreviewKeys.add(k);
-    }
+  const counts = new Map();
 
-    for (const [year, list] of Object.entries(rawData)) {
-      const existingList = existingData[year] || [];
-      for (let i = 0; i < (list || []).length; i++) {
-        const parsed = parseRawItem(list[i]);
-        const id = `${ID_PREFIX[category]}${year}_${i + 1}`;
-        const existing = existingList.find((x) => x.id === id);
-        if (!existing?.previewUrl) continue;
-        const existingTitle = (existing.sc || existing.tc || "").trim();
-        const same = existingTitle && normalizeText(existingTitle) === normalizeText(parsed.sc);
-        const k = previewKey(existing.previewUrl);
-        if (same && k && !duplicatePreviewKeys.has(k)) {
-          usedPreviewUrls.add(k);
-        }
+  for (const list of Object.values(existingData)) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item?.previewUrl) continue;
+      const k = previewKey(item.previewUrl);
+      if (k) counts.set(k, (counts.get(k) || 0) + 1);
+    }
+  }
+  for (const [k, c] of counts.entries()) {
+    if (c > 1) duplicatePreviewKeys.add(k);
+  }
+
+  for (const [year, list] of Object.entries(rawData)) {
+    const existingList = existingData[year] || [];
+    for (let i = 0; i < (list || []).length; i++) {
+      const parsed = parseRawItem(list[i]);
+      const id = `${PREFIX}${year}_${i + 1}`;
+      const existing = existingList.find((x) => x.id === id);
+      if (!existing?.previewUrl) continue;
+      if (!isAllowedHttpsUrl(existing.previewUrl, CONFIG.allowedAudioHosts)) continue;
+      const existingTitle = (existing.sc || existing.tc || "").trim();
+      const same = existingTitle && normalizeText(existingTitle) === normalizeText(parsed.sc);
+      const k = previewKey(existing.previewUrl);
+      if (same && k && !duplicatePreviewKeys.has(k)) {
+        usedPreviewUrls.add(k);
       }
     }
-    if (duplicatePreviewKeys.size > 0) {
-      console.log(`Detected ${duplicatePreviewKeys.size} duplicate previewUrl group(s); re-fetching.`);
-    }
+  }
+  if (duplicatePreviewKeys.size > 0) {
+    console.log(`Detected ${duplicatePreviewKeys.size} duplicate previewUrl group(s); re-fetching.`);
   }
 
   const outData = {};
@@ -606,22 +385,16 @@ async function processCategory(category, missingReport) {
 
     for (let i = 0; i < list.length; i++) {
       const parsed = parseRawItem(list[i]);
-      const id = `${ID_PREFIX[category]}${year}_${i + 1}`;
-      const legacyId = `${category[0]}${year}_${i + 1}`;
-
-      const existing =
-        existingList.find((x) => x.id === id) ||
-        (legacyId !== id
-          ? existingList.find((x) => {
-              const t = (x.sc || x.tc || "").trim();
-              return x.id === legacyId && normalizeText(t) === normalizeText(parsed.sc);
-            })
-          : null) ||
-        {};
+      const id = `${PREFIX}${year}_${i + 1}`;
+      const existing = existingList.find((x) => x.id === id) || {};
 
       if (!parsed.sc) {
-        missingReport.push(`[${category} ${year} #${i + 1}] Missing title (skipped)`);
-        if (Object.keys(existing).length > 0) outData[year].push({ ...existing, id });
+        missingReport.push(`[music ${year} #${i + 1}] Missing title (skipped)`);
+        if (Object.keys(existing).length > 0) {
+          outData[year].push(
+            buildCleanItem(id, year, { ...parsed, sc: existing.sc || existing.tc || "", creator: existing.creator || "" }, existing.poster, existing.previewUrl)
+          );
+        }
         continue;
       }
 
@@ -630,145 +403,66 @@ async function processCategory(category, missingReport) {
         existingTitle && normalizeText(existingTitle) === normalizeText(parsed.sc)
       );
 
-      const isDuplicatePreview =
-        category === "music" &&
-        existing.previewUrl &&
-        duplicatePreviewKeys.has(previewKey(existing.previewUrl));
+      const isDuplicatePreview = Boolean(
+        existing.previewUrl && duplicatePreviewKeys.has(previewKey(existing.previewUrl))
+      );
 
-      const override = OVERRIDES[`${category}:${year}:${parsed.sc}`];
-
-      const cacheComplete =
+      let poster =
         sameItemAsCache &&
         !isDuplicatePreview &&
         existing.poster &&
-        (category === "music"
-          ? Boolean(existing.previewUrl)
-          : Boolean(existing.tmdbId && existing.overview));
+        isAllowedHttpsUrl(existing.poster, CONFIG.allowedPosterHosts)
+          ? existing.poster
+          : null;
 
-      if (cacheComplete && (!RETRY_MISSING || !override)) {
-        // Strip legacy duplicated tc/creatorTc fields; frontend converts automatically via OpenCC
-        const { tc: _dropTc, creatorTc: _dropCTc, ...cleanExisting } = existing;
-        outData[year].push({
-          ...cleanExisting,
-          id,
-          year,
-          sc: parsed.sc,
-          creator: parsed.creator,
-          ...(parsed.region ? { region: parsed.region } : {}),
-          ...(parsed.genre ? { genre: parsed.genre } : {})
-        });
+      let previewUrl =
+        sameItemAsCache &&
+        !isDuplicatePreview &&
+        existing.previewUrl &&
+        isAllowedHttpsUrl(existing.previewUrl, CONFIG.allowedAudioHosts)
+          ? existing.previewUrl
+          : null;
+
+      if (poster && previewUrl) {
+        outData[year].push(buildCleanItem(id, year, parsed, poster, previewUrl));
         continue;
       }
 
-      let poster = sameItemAsCache && !isDuplicatePreview ? existing.poster || null : null;
-      let overview = sameItemAsCache ? existing.overview || "" : "";
-      let previewUrl = sameItemAsCache && !isDuplicatePreview ? existing.previewUrl || null : null;
-      let trailerKey = sameItemAsCache ? existing.trailerKey || "" : "";
-      let tmdbId = sameItemAsCache ? existing.tmdbId || null : null;
-
-      if (category === "music") {
-        if (!poster || !previewUrl) {
-          const hit = await fetchItunesFast(
-            parsed.sc,
-            parsed.creator,
-            year,
-            parsed.region,
-            usedPreviewUrls
-          );
-          if (hit) {
-            if (!poster && hit.poster) poster = hit.poster;
-            if (!previewUrl && hit.previewUrl) {
-              previewUrl = hit.previewUrl;
-              usedPreviewUrls.add(previewKey(previewUrl));
-            }
-          }
-          if (!poster || !previewUrl) {
-            const dz = await fetchDeezerTrack(
-              parsed.sc,
-              parsed.creator,
-              usedPreviewUrls
-            );
-            if (dz) {
-              if (!poster && dz.poster) poster = dz.poster;
-              if (!previewUrl && dz.previewUrl) {
-                previewUrl = dz.previewUrl;
-                usedPreviewUrls.add(previewKey(previewUrl));
-              }
-            }
-          }
+      const hit = await fetchItunesFast(
+        parsed.sc,
+        parsed.creator,
+        year,
+        parsed.region,
+        usedPreviewUrls
+      );
+      if (hit) {
+        if (!poster && hit.poster) poster = hit.poster;
+        if (!previewUrl && hit.previewUrl) {
+          previewUrl = hit.previewUrl;
+          usedPreviewUrls.add(previewKey(previewUrl));
         }
-        if (!poster) missingReport.push(`[${category} ${year}] ${parsed.sc} (missing cover)`);
-        if (!previewUrl) missingReport.push(`[${category} ${year}] ${parsed.sc} (missing preview)`);
-      } else {
-        let hit = null;
-        if (override?.tmdbId) {
-          hit = await fetchTmdbById(
-            override.tmdbType || (category === "tv" ? "tv" : "movie"),
-            override.tmdbId
-          );
-        } else if (tmdbId) {
-          const candidateTypes =
-            category === "animation"
-              ? ["movie", "tv"]
-              : [category === "tv" ? "tv" : "movie"];
-          const titleCandidates = [normalizeText(parsed.sc)].filter(Boolean);
-          for (const t of candidateTypes) {
-            const candidate = await fetchTmdbById(t, tmdbId);
-            if (candidate && hasTitleOverlap(candidate, titleCandidates)) {
-              hit = candidate;
-              break;
-            }
-          }
-        }
-
-        if (!hit) {
-          hit = await searchTmdbMedia(category, parsed.sc, year);
-        }
-
-        if (hit?.id) {
-          tmdbId = hit.id;
-          const mediaType = hit.mediaType || (category === "tv" ? "tv" : "movie");
-          if (hit.poster_path) {
-            poster = `${TMDB_IMG_BASE}${hit.poster_path}`;
-          } else if (
-            override?.fallbackPoster &&
-            isAllowedHttpsUrl(override.fallbackPoster, CONFIG.allowedPosterHosts)
-          ) {
-            poster = override.fallbackPoster;
-          } else if (override?.useBackdrop && hit.backdrop_path) {
-            poster = `${TMDB_IMG_BASE}${hit.backdrop_path}`;
-          }
-          if (hit.overview?.trim()) {
-            overview = hit.overview.trim();
-          } else {
-            const det = await fetchTmdbDetails(mediaType, hit.id);
-            if (det?.overview?.trim()) overview = det.overview.trim();
-          }
-          if (!trailerKey) {
-            trailerKey = (await fetchTmdbTrailer(mediaType, hit.id)) || "";
-          }
-        }
-
-        if (!poster) missingReport.push(`[${category} ${year}] ${parsed.sc} (missing poster)`);
       }
 
-      const nextItem = {
-        id,
-        year,
-        sc: parsed.sc,
-        creator: parsed.creator,
-        poster,
-        overview,
-        previewUrl,
-        trailerKey,
-        tmdbId
-      };
+      if (!poster || !previewUrl) {
+        const dz = await fetchDeezerTrack(
+          parsed.sc,
+          parsed.creator,
+          usedPreviewUrls
+        );
+        if (dz) {
+          if (!poster && dz.poster) poster = dz.poster;
+          if (!previewUrl && dz.previewUrl) {
+            previewUrl = dz.previewUrl;
+            usedPreviewUrls.add(previewKey(previewUrl));
+          }
+        }
+      }
 
-      if (parsed.region) nextItem.region = parsed.region;
-      if (parsed.genre) nextItem.genre = parsed.genre;
+      if (!poster) missingReport.push(`[music ${year}] ${parsed.sc} (missing cover)`);
+      if (!previewUrl) missingReport.push(`[music ${year}] ${parsed.sc} (missing preview)`);
 
-      outData[year].push(nextItem);
-      await sleep(category === "music" ? CONFIG.music.delayMs : CONFIG.tmdb.delayMs);
+      outData[year].push(buildCleanItem(id, year, parsed, poster, previewUrl));
+      await sleep(CONFIG.music.delayMs || 900);
     }
   }
 
@@ -777,26 +471,13 @@ async function processCategory(category, missingReport) {
 }
 
 async function main() {
-  if (ONLY_CATEGORY && !CATEGORIES.includes(ONLY_CATEGORY)) {
-    throw new Error(`Invalid category: ${ONLY_CATEGORY} (allowed: ${CATEGORIES.join(", ")})`);
-  }
-
-  const targets = ONLY_CATEGORY ? [ONLY_CATEGORY] : CATEGORIES;
-  const needsTmdb = targets.some((c) => c !== "music");
-  if (needsTmdb) {
-    await verifyTmdbKey();
-  }
-
   const missingReport = [];
-  for (const cat of targets) {
-    console.log(`Processing category: ${cat}`);
-    await processCategory(cat, missingReport);
-  }
+  console.log("Processing music catalog...");
+  await processMusic(missingReport);
 
-  const reportFile = ONLY_CATEGORY
-    ? `missing-report-${ONLY_CATEGORY}.txt`
-    : "missing-report.txt";
-  fs.writeFileSync(reportFile, missingReport.join("\n"), "utf8");
+  const reportFile = "missing-report.txt";
+  const content = missingReport.join("\n") + (missingReport.length ? "\n" : "");
+  fs.writeFileSync(reportFile, content, "utf8");
   console.log(`Saved report: ${reportFile} (${missingReport.length} entries)`);
   if (rateLimitHits > 0) {
     console.warn(`Rate limit hits during run: ${rateLimitHits}`);
