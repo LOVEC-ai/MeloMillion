@@ -10,7 +10,7 @@ if (!fs.existsSync(CONFIG_PATH)) {
 const CONFIG = JSON.parse(fs.readFileSync(CONFIG_PATH, "utf8"));
 const BAD_VERSION_RE = new RegExp(CONFIG.badVersionPatterns.join("|"), "i");
 const COMPILATION_RE = new RegExp(CONFIG.compilationPatterns.join("|"), "i");
-const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels);
+const VARIOUS_LABELS = new Set(CONFIG.variousArtistLabels || []);
 
 const toTc = OpenCC.Converter({ from: "cn", to: "twp" });
 const toSc = OpenCC.Converter({ from: "t", to: "cn" });
@@ -19,6 +19,8 @@ const MUSIC_FILE = path.join("data", "music.json");
 const REPORT_FILE = "audit-music-report.md";
 const RESET_BAD =
   process.argv.includes("--reset-bad") || process.env.RESET_BAD === "true";
+
+let rateLimitHits = 0;
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -48,9 +50,10 @@ async function fetchJsonWithRetry(url, retries = 3) {
   for (let i = 0; i <= retries; i++) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "MeloMillion-MusicAudit/2.1" }
+        headers: { "User-Agent": "MeloMillion-MusicAudit/3.0" }
       });
       if (res.status === 429 || res.status === 403) {
+        rateLimitHits++;
         if (i < retries) {
           await sleep(3000 * Math.pow(2, i));
           continue;
@@ -71,9 +74,9 @@ async function lookupTrackByPreview(item) {
   if (!targetKey) return null;
 
   const sc = (item.sc || "").trim();
-  const tc = (item.tc || toTc(sc)).trim();
+  const tc = toTc(sc).trim();
   const primaryArtist = (item.creator || "").split(/[/|、&]/)[0].trim();
-  const primaryArtistTc = (item.creatorTc || toTc(primaryArtist)).split(/[/|、&]/)[0].trim();
+  const primaryArtistTc = toTc(primaryArtist).trim();
 
   const terms = [
     `${sc} ${primaryArtist}`.trim(),
@@ -88,6 +91,7 @@ async function lookupTrackByPreview(item) {
     for (const term of [...new Set(terms)]) {
       const url = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&media=music&entity=song&limit=${CONFIG.music.searchLimit}&country=${country}`;
       const data = await fetchJsonWithRetry(url);
+      await sleep(200);
       const hit = (data?.results || []).find(
         (r) => r.previewUrl && previewKey(r.previewUrl) === targetKey
       );
@@ -99,7 +103,7 @@ async function lookupTrackByPreview(item) {
 
 function writeJsonAtomic(filePath, data) {
   const tmpPath = `${filePath}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf8");
+  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2) + "\n", "utf8");
   fs.renameSync(tmpPath, filePath);
 }
 
@@ -116,6 +120,7 @@ async function main() {
     titleMismatch: [],
     artistMismatch: [],
     unverified: [],
+    skippedDeezer: [],
     yearMismatch: [],
     compilations: [],
     missingPreview: []
@@ -143,7 +148,7 @@ async function main() {
       }
 
       if (!isAllowedHttpsUrl(item.previewUrl, ["apple.com", "mzstatic.com"])) {
-        checked++;
+        findings.skippedDeezer.push(label);
         continue;
       }
 
@@ -223,7 +228,9 @@ async function main() {
     `# Music Audit Report`,
     ``,
     `- Total songs: **${total}**`,
-    `- Verified: **${checked}**`,
+    `- Verified (Apple/iTunes): **${checked}**`,
+    `- Skipped non-Apple (Deezer): **${findings.skippedDeezer.length}**`,
+    `- Rate limit hits: **${rateLimitHits}**`,
     `- Reset bad entries: **${resetCount}** (RESET_BAD=${RESET_BAD})`,
     ``,
     `## Disallowed Audio Host (${findings.badHost.length})`,
@@ -241,6 +248,9 @@ async function main() {
     `## Unverified Preview URL (${findings.unverified.length})`,
     ...(findings.unverified.length ? findings.unverified.map((x) => `- ${x}`) : [`- None`]),
     ``,
+    `## Skipped Non-Apple Preview (${findings.skippedDeezer.length})`,
+    ...(findings.skippedDeezer.length ? findings.skippedDeezer.map((x) => `- ${x}`) : [`- None`]),
+    ``,
     `## Compilation Album Cover (${findings.compilations.length})`,
     ...(findings.compilations.length ? findings.compilations.slice(0, cap).map((x) => `- ${x}`) : [`- None`]),
     ...(findings.compilations.length > cap ? [`- ... (${findings.compilations.length - cap} more)`] : []),
@@ -253,10 +263,10 @@ async function main() {
     ...(findings.missingPreview.length ? findings.missingPreview.map((x) => `- ${x}`) : [`- None`])
   ];
 
-  fs.writeFileSync(REPORT_FILE, lines.join("\n"), "utf8");
+  fs.writeFileSync(REPORT_FILE, lines.join("\n") + "\n", "utf8");
   console.log(`Audit report saved: ${REPORT_FILE}`);
   console.log(
-    `Summary: badHost=${findings.badHost.length}, liveOrBad=${findings.liveOrBad.length}, titleMismatch=${findings.titleMismatch.length}, artistMismatch=${findings.artistMismatch.length}, unverified=${findings.unverified.length}, missing=${findings.missingPreview.length}`
+    `Summary: badHost=${findings.badHost.length}, liveOrBad=${findings.liveOrBad.length}, titleMismatch=${findings.titleMismatch.length}, artistMismatch=${findings.artistMismatch.length}, unverified=${findings.unverified.length}, skippedDeezer=${findings.skippedDeezer.length}, missing=${findings.missingPreview.length}, rateLimitHits=${rateLimitHits}`
   );
 }
 
